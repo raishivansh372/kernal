@@ -25,7 +25,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc gcc-aarch64-linux-gnu zlib1g-dev fonts-dejavu-core \
+            gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross zlib1g-dev fonts-dejavu-core \
             cpio gzip curl python3 file ca-certificates \
             qemu-system-arm ipxe-qemu
 
