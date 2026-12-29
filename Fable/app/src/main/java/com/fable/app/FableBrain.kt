@@ -74,6 +74,7 @@ class FableBrain {
                     "Check the API key and connection, and I'll be right back on my feet!")
             }
         }.start()
+    }
 
     private fun callLLM(userMessage: String): String {
         val json = JSONObject().apply {

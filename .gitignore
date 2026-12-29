@@ -70,6 +70,9 @@ dkms.conf
 .gitconfig
 .bun/
 
+# User local QEMU test downloads
+fable-qemu/
+
 # Fable Kernel build cache & outputs
 fable-kernel/.cache/
 fable-kernel/build/
