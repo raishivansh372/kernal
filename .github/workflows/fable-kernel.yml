@@ -28,16 +28,17 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             gcc-aarch64-linux-gnu libc6-dev-arm64-cross flex bison bc \
             libssl-dev libelf-dev cpio xz-utils python3 qemu-system-arm \
-            ca-certificates curl ccache
+            ipxe-qemu ca-certificates curl ccache
 
-      - name: Cache Linux source tarball
-        uses: actions/cache@v4
+      - name: Restore Linux source cache
+        uses: actions/cache/restore@v4
         with:
           path: fable-kernel/.cache
           key: fable-kernel-sources-linux-7.3-alpine-3.25.1-v1
+          restore-keys: fable-kernel-sources-
 
-      - name: Cache ccache (faster kernel rebuilds)
-        uses: actions/cache@v4
+      - name: Restore ccache (faster kernel rebuilds)
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ccache
           key: fable-ccache-v1-${{ hashFiles('fable-kernel/configs/fable.fragment') }}
@@ -48,6 +49,20 @@ jobs:
           CCACHE_COMPRESS: "true"
           CCACHE_MAXSIZE: "1G"
         run: bash fable-kernel/scripts/build.sh
+
+      - name: Save Linux source cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: fable-kernel/.cache
+          key: fable-kernel-sources-linux-7.3-alpine-3.25.1-${{ github.run_id }}
+
+      - name: Save ccache snapshot
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ccache
+          key: fable-ccache-v1-${{ hashFiles('fable-kernel/configs/fable.fragment') }}-${{ github.run_id }}
 
       - name: QEMU smoke test (boot, splash, root, guard)
         run: bash fable-kernel/scripts/qemu-smoke-test.sh
