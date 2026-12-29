@@ -58,11 +58,11 @@ echo "[os-smoke] Phase 1 qemu rc=$RC1"
 # ---------------- Phase 2: live boot + screendump ----------------
 echo "[os-smoke] Phase 2: live FableUI boot on virtio-gpu + screenshots ..."
 SHOT_TMP="$(mktemp -d "${TMPDIR:-/tmp}/fable-os-shots.XXXXXX")"
-MON="$SHOT_TMP/monitor.sock"
+MON="$SHOT_TMP/qmp.sock"
 set +e
 "$QEMU" "${QEMU_COMMON[@]}" \
     -append "console=ttyAMA0 rdinit=/init quiet loglevel=4" \
-    -vnc 127.0.0.1:9 -serial "file:$LOG2" -monitor "unix:${MON},server=on,wait=off" \
+    -vnc 127.0.0.1:9 -serial "file:$LOG2" -qmp "unix:${MON},server=on,wait=off" \
     -no-reboot &
 QPID=$!
 set -e
@@ -105,6 +105,8 @@ set -e
 
 cp -f "$SHOT_TMP/live-lock.png" "$OUT/qemu-live-lock.png" 2>/dev/null || true
 cp -f "$SHOT_TMP/live-home.png" "$OUT/qemu-live-home.png" 2>/dev/null || true
+cp -f "$SHOT_TMP/live-calculator.png" "$OUT/qemu-live-calculator.png" 2>/dev/null || true
+cp -f "$SHOT_TMP/live-calculator-7.png" "$OUT/qemu-live-calculator-7.png" 2>/dev/null || true
 rm -rf "$SHOT_TMP"
 
 if [ "$SHOT_RC" != 0 ] || [ ! -s "$OUT/qemu-live-lock.png" ] || [ ! -s "$OUT/qemu-live-home.png" ]; then
@@ -116,6 +118,24 @@ if [ "$SHOT_RC" != 0 ] || [ ! -s "$OUT/qemu-live-lock.png" ] || [ ! -s "$OUT/qem
 else
     echo "[os-smoke] PASS: captured live QEMU framebuffer screenshots"
     ls -lh "$OUT/qemu-live-lock.png" "$OUT/qemu-live-home.png"
+    if [ ! -s "$OUT/qemu-live-calculator.png" ]; then
+        echo "[os-smoke] FAIL: Calculator click screenshot missing"
+        FAIL=1
+    elif cmp -s "$OUT/qemu-live-home.png" "$OUT/qemu-live-calculator.png"; then
+        echo "[os-smoke] FAIL: clicking Calculator icon did not change the screen"
+        FAIL=1
+    else
+        echo "[os-smoke] PASS: pointer click opened Calculator in live guest"
+    fi
+    if [ ! -s "$OUT/qemu-live-calculator-7.png" ]; then
+        echo "[os-smoke] FAIL: Calculator key click screenshot missing"
+        FAIL=1
+    elif cmp -s "$OUT/qemu-live-calculator.png" "$OUT/qemu-live-calculator-7.png"; then
+        echo "[os-smoke] FAIL: clicking Calculator key did not change the display"
+        FAIL=1
+    else
+        echo "[os-smoke] PASS: Calculator key click updated the display in live guest"
+    fi
 fi
 echo "----- live log tail -----"
 tail -n 20 "$LOG2" || true

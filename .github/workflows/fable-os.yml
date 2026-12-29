@@ -52,6 +52,8 @@ jobs:
           cp fable-os/build/out/SHA256SUMS dist/
           cp fable-os/build/out/qemu-live-lock.png dist/
           cp fable-os/build/out/qemu-live-home.png dist/
+          cp fable-os/build/out/qemu-live-calculator.png dist/
+          cp fable-os/build/out/qemu-live-calculator-7.png dist/
           cp fable-os/screenshots/*.png dist/screenshots/
           cp fable-os/build/host-selftest.log dist/
           cp fable-os/build/render.log dist/
@@ -84,7 +86,8 @@ jobs:
             - 📱 **Apps** — Calculator, Terminal (real shell, Safety Guard sourced), Settings, Notes, Clock, Photos, Weather, Calendar, Files, Fable AI
             - 🌗 **Dark & Light themes** with 6 procedural wallpapers + blurred wallpaper caches
             - 🔓 **Root from first boot** — Safety Guard active, `fable-guard status` in Terminal
-            - 🖼️ **17 rendered UI scenes** + real framebuffer screenshots captured from a live QEMU boot (`qemu-live-lock.png`, `qemu-live-home.png`)
+            - 🖼️ **17 rendered UI scenes** + real framebuffer screenshots captured from a live QEMU boot (`qemu-live-lock.png`, `qemu-live-home.png`, `qemu-live-calculator.png`, `qemu-live-calculator-7.png`)
+            - 🖱️ **Automated live input test** — QMP injects keyboard Enter to unlock, absolute pointer click to open Calculator, and a key click to compute
 
             ### Test with QEMU (aarch64)
 
@@ -109,6 +112,8 @@ jobs:
             dist/SHA256SUMS
             dist/qemu-live-lock.png
             dist/qemu-live-home.png
+            dist/qemu-live-calculator.png
+            dist/qemu-live-calculator-7.png
             dist/screenshots/*.png
             dist/host-selftest.log
             dist/render.log
