@@ -73,8 +73,7 @@ class FableBrain {
                 callback("Sorry Boss, my brain hiccuped — couldn't reach the AI backend. " +
                     "Check the API key and connection, and I'll be right back on my feet!")
             }
-        }
-    }.start()
+        }.start()
 
     private fun callLLM(userMessage: String): String {
         val json = JSONObject().apply {
