@@ -80,7 +80,7 @@ fi
 if [ "$GUI" = 1 ]; then
     ARGS+=(-device virtio-gpu-pci -append "$APPEND")
 else
-    ARGS+=(-nographic -device virtio-gpu-pci -append "$APPEND")
+    ARGS+=(-nographic -append "$APPEND")
 fi
 
 echo "[Fable] launching QEMU: $QEMU ${ARGS[*]}"
