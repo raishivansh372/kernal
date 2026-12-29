@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Fable</string>
+    <string name="fable_channel_name">Fable Assistant</string>
+    <string name="fable_channel_desc">Keeps Fable running in the background</string>
+    <string name="hint_type_message">Ask Fable anything…</string>
+    <string name="btn_send">Send</string>
+    <string name="btn_mic">🎤</string>
+    <string name="listening">Listening…</string>
+    <string name="thinking">Fable is thinking…</string>
+    <string name="greeting_morning">Good morning, Boss! ☀️ Fable here, fully charged and ready — what are we building today?</string>
+    <string name="greeting_afternoon">Hey Boss! 👋 Fable at your service. What can I help you with?</string>
+    <string name="greeting_evening">Good evening, Boss! 🌙 Fable's here — how was your day?</string>
+    <string name="greeting_night">Still awake, Boss? 🌌 Fable's got your back, whenever you need me.</string>
+</resources>

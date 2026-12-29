@@ -1,0 +1,9 @@
+<resources>
+    <color name="fable_purple">#7C4DFF</color>
+    <color name="fable_purple_dark">#5E35B1</color>
+    <color name="fable_purple_light">#B388FF</color>
+    <color name="white">#FFFFFF</color>
+    <color name="user_bubble">#7C4DFF</color>
+    <color name="fable_bubble">#F5F5F5</color>
+    <color name="text_dark">#212121</color>
+</resources>

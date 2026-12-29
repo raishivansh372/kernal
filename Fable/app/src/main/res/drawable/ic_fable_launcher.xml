@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Robot face — Fable launcher icon -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28 C38,28 26,40 26,56 L26,72 C26,78 31,83 37,83 L71,83 C77,83 82,78 82,72 L82,56 C82,40 70,28 54,28 Z" />
+    <path
+        android:fillColor="#7C4DFF"
+        android:pathData="M42,52 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    <path
+        android:fillColor="#7C4DFF"
+        android:pathData="M66,52 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    <path
+        android:fillColor="#7C4DFF"
+        android:pathData="M44,68 L64,68 C66,68 67,69.5 67,71 C67,72.5 66,74 64,74 L44,74 C42,74 41,72.5 41,71 C41,69.5 42,68 44,68 Z" />
+</vector>

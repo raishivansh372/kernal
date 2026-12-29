@@ -1,0 +1,23 @@
+# Android/Gradle
+Fable/.gradle/
+Fable/build/
+Fable/app/build/
+Fable/app/release/
+Fable/app/debug/
+*.apk
+*.aab
+*.keystore
+local.properties
+
+# Termux/home noise
+.config/
+.local/
+.npm/
+.termux/
+.cache/
+.bashrc
+.storage-shared/
+
+# System
+.DS_Store
+*.log

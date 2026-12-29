@@ -1,0 +1,9 @@
+<resources>
+    <!-- AppCompat-based theme: no Material dependency needed (tech rule #3). -->
+    <style name="Theme.Fable" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/fable_purple</item>
+        <item name="colorPrimaryDark">@color/fable_purple_dark</item>
+        <item name="colorAccent">@color/fable_purple_light</item>
+        <item name="android:statusBarColor">@color/fable_purple_dark</item>
+    </style>
+</resources>
