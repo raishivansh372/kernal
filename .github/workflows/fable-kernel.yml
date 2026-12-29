@@ -1,0 +1,99 @@
+name: Fable Kernel (Linux 7.3 LTS · QEMU arm64)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'fable-kernel/**'
+      - '.github/workflows/fable-kernel.yml'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build + QEMU test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu flex bison bc libssl-dev libelf-dev \
+            cpio xz-utils python3 qemu-system-arm ca-certificates curl
+
+      - name: Cache Linux source tarball
+        uses: actions/cache@v4
+        with:
+          path: fable-kernel/.cache
+          key: fable-kernel-sources-linux-7.3-alpine-3.25.1-v1
+
+      - name: Build Fable Kernel (Image + initramfs + splash)
+        run: bash fable-kernel/scripts/build.sh
+
+      - name: QEMU smoke test (boot, splash, root, guard)
+        run: bash fable-kernel/scripts/qemu-smoke-test.sh
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp fable-kernel/build/out/Image dist/
+          cp fable-kernel/build/out/initramfs.cpio.gz dist/
+          cp fable-kernel/build/out/run-fable-qemu.sh dist/
+          cp fable-kernel/build/out/fable-qemu-arm64.tar.gz dist/
+          cp fable-kernel/build/out/config-7.3-fable dist/
+          cp fable-kernel/build/out/SHA256SUMS dist/
+          cp fable-kernel/build/qemu-smoke.log dist/qemu-smoke.log
+          ls -lh dist
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fable-kernel-qemu-arm64
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fable-v1.0-qemu
+          name: Fable Kernel v1.0 — Linux 7.3 LTS (QEMU arm64)
+          body: |
+            ## Fable Kernel v1.0 (QEMU arm64)
+
+            Custom Linux **7.3 LTS** kernel branded **Fable**, tuned for smoothness and performance, with:
+
+            - 🎨 **Fable boot animation** (userspace framebuffer splash, 30fps animated logo + progress bar)
+            - 🔓 **Root from first boot** (root shell uid 0)
+            - 🛡️ **Fable Safety Guard** (blocks brick-prone raw writes to protected devices)
+            - ⏱️ **Boot-loop watchdog** (auto safe mode after 3 failed boots)
+            - ⚡ **Smooth+Fast profile** (PREEMPT, HZ=1000, schedutil, mq-deadline, LZ4 zram-ready)
+
+            ### Test with QEMU (aarch64)
+
+            ```sh
+            # Terminal / Linux / macOS / Termux (pkg install qemu-system-aarch64-headless)
+            tar -xzf fable-qemu-arm64.tar.gz
+            ./run-fable-qemu.sh              # interactive serial root shell
+            ./run-fable-qemu.sh --gui        # graphical window with boot animation
+            ./run-fable-qemu.sh --test       # automated self-test
+            ```
+
+            Root shell: you are `root` from first boot. Try `fable-guard status`.
+          files: |
+            dist/Image
+            dist/initramfs.cpio.gz
+            dist/run-fable-qemu.sh
+            dist/fable-qemu-arm64.tar.gz
+            dist/config-7.3-fable
+            dist/SHA256SUMS
+            dist/qemu-smoke.log
+          overwrite_files: true
+          fail_on_unmatched_files: true

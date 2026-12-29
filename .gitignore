@@ -67,3 +67,12 @@ dkms.conf
 # Secrets (never commit)
 .ssh/
 .env
+.gitconfig
+.bun/
+
+# Fable Kernel build cache & outputs
+fable-kernel/.cache/
+fable-kernel/build/
+fable-kernel/*.img
+*.img
+*.tar.xz

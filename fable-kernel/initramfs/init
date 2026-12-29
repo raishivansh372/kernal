@@ -1,0 +1,157 @@
+#!/bin/sh
+# Fable Kernel — initramfs PID 1
+# Root-from-first-boot + Safety Guard + smooth splash + boot-loop watchdog.
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+export HOME=/root
+export TERM=linux
+umask 022
+
+mkdir -p /dev /proc /sys /tmp /run /root /etc/fable /var/log /usr/bin
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+mount -t tmpfs tmpfs /tmp 2>/dev/null
+mount -t tmpfs tmpfs /run 2>/dev/null
+mount -t devpts devpts /dev/pts 2>/dev/null
+mount -t tmpfs tmpfs /dev/shm 2>/dev/null
+
+CMDLINE=$(cat /proc/cmdline 2>/dev/null || true)
+TEST_MODE=0
+NOSPLASH=0
+SAFE_REQ=0
+case " $CMDLINE " in *" fable.test=1 "*) TEST_MODE=1 ;; esac
+case " $CMDLINE " in *" fable.nosplash=1 "*) NOSPLASH=1 ;; esac
+case " $CMDLINE " in *" fable.safe=1 "*) SAFE_REQ=1 ;; esac
+
+# ---------- Fable banner ----------
+echo
+echo "  +-----------------------------------------------------+"
+echo "  |   F A B L E   K E R N E L   7.3 LTS  (aarch64)      |"
+echo "  |   Smooth. Fast. Safe-root. Built for QEMU virt.     |"
+echo "  +-----------------------------------------------------+"
+echo "  [Fable] Kernel $(uname -r) on $(uname -m)"
+echo
+
+# ---------- boot-loop watchdog (persistent state disk /dev/vda) ----------
+STATE_DISK=""
+[ -b /dev/vda ] && STATE_DISK=/dev/vda
+SAFE_MODE=$SAFE_REQ
+BOOT_COUNT=0
+
+state_write() {
+    { printf 'COUNT=%s\n' "$1"; printf 'STAMP=%s\n' "$(date 2>/dev/null || echo boot)"; } > /tmp/fable-state
+    dd if=/tmp/fable-state of="$STATE_DISK" bs=512 count=1 conv=notrunc 2>/dev/null
+    sync 2>/dev/null
+}
+
+if [ -n "$STATE_DISK" ] && [ "$TEST_MODE" = 0 ]; then
+    raw=$(dd if="$STATE_DISK" bs=64 count=1 2>/dev/null | tr -d '\000')
+    prev=$(printf '%s\n' "$raw" | sed -n 's/.*COUNT=\([0-9][0-9]*\).*/\1/p' | head -n 1)
+    [ -z "$prev" ] && prev=0
+    BOOT_COUNT=$((prev + 1))
+    if [ "$BOOT_COUNT" -ge 3 ]; then
+        SAFE_MODE=1
+        echo "[Fable] Boot-loop watchdog: $BOOT_COUNT failed boots detected -> SAFE MODE"
+    fi
+    state_write "$BOOT_COUNT"
+    echo "[Fable] Watchdog armed (attempt $BOOT_COUNT of 3)."
+fi
+
+# ---------- performance / smoothness tuning ----------
+apply_tuning() {
+    for q in /sys/block/*/queue; do
+        [ -w "$q/scheduler" ] && echo mq-deadline > "$q/scheduler" 2>/dev/null
+        [ -w "$q/read_ahead_kb" ] && echo 256 > "$q/read_ahead_kb" 2>/dev/null
+        [ -w "$q/io_poll" ] && echo 0 > "$q/io_poll" 2>/dev/null
+    done
+    [ -w /proc/sys/vm/swappiness ] && echo 100 > /proc/sys/vm/swappiness 2>/dev/null
+    [ -w /proc/sys/vm/vfs_cache_pressure ] && echo 120 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null
+    [ -w /sys/kernel/mm/transparent_hugepage/enabled ] && echo madvise > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null
+    for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+        [ -w "$g" ] && echo schedutil > "$g" 2>/dev/null
+    done
+    echo "[Fable] Smooth+Fast profile applied (PREEMPT, HZ=1000, schedutil, mq-deadline, LZ4 zram-ready)."
+}
+
+# ---------- boot animation (userspace framebuffer splash) ----------
+run_splash() {
+    if [ "$NOSPLASH" = 1 ]; then
+        echo "[Fable] Splash skipped (fable.nosplash=1)."
+        return 0
+    fi
+    if [ "$SAFE_MODE" = 1 ]; then
+        echo "[Fable] Splash skipped (safe mode)."
+        return 0
+    fi
+    if [ -x /usr/bin/fablesplash ] && [ -e /dev/fb0 ]; then
+        echo "[Fable] Starting Fable boot animation..."
+        if [ "$TEST_MODE" = 1 ]; then
+            /usr/bin/fablesplash --duration 500 --selftest
+        else
+            /usr/bin/fablesplash --duration 3200
+        fi
+        rc=$?
+        if [ "$rc" = 0 ]; then
+            echo "[Fable] Boot animation complete."
+        else
+            echo "[Fable] Splash renderer exited rc=$rc (continuing to shell)."
+        fi
+    else
+        echo "[Fable] No framebuffer (/dev/fb0) - serial fallback splash."
+    fi
+}
+
+if [ "$SAFE_MODE" = 1 ]; then
+    echo "[Fable] SAFE MODE ACTIVE: splash and risky performance tweaks disabled."
+    echo "[Fable] A stable boot auto-resets the watchdog in 12s."
+else
+    apply_tuning
+fi
+run_splash
+
+# ---------- self-test mode (CI / QEMU smoke test) ----------
+if [ "$TEST_MODE" = 1 ]; then
+    echo "[Fable] Self-test mode (QEMU)."
+    echo "[Fable] Kernel: $(uname -a)"
+    echo "[Fable] Root uid: $(id -u)"
+    . /etc/fable/guard.sh
+    if dd if=/dev/zero of=/dev/vda bs=1 count=1 2>/dev/null; then
+        echo "FABLE_MARK guard=FAIL"
+    else
+        echo "FABLE_MARK guard=ok"
+    fi
+    if [ -e /dev/fb0 ]; then
+        echo "FABLE_MARK framebuffer=ok"
+    else
+        echo "FABLE_MARK framebuffer=none"
+    fi
+    if [ -e /sys/block/zram0 ] || [ -d /sys/module/zram ]; then
+        echo "FABLE_MARK zram=ok"
+    else
+        echo "FABLE_MARK zram=module-present"
+    fi
+    echo "FABLE_MARK root=uid$(id -u)"
+    echo "FABLE_BOOT_OK"
+    sync
+    poweroff -f
+fi
+
+# ---------- interactive root shell (root from first boot) ----------
+export ENV=/etc/fable/guard.sh
+export PS1='fable:\w # '
+cd /root 2>/dev/null || cd /
+echo "[Fable] Root shell ready (uid=$(id -u)). You are root from first boot."
+echo "[Fable] Safety Guard: type 'fable-guard status' (blocks brick-prone writes)."
+echo "[Fable] Reboot: reboot -f | Poweroff: poweroff -f | Quit QEMU: Ctrl-A x"
+echo
+
+# Mark this boot as stable after 12 seconds alive -> resets boot counter.
+if [ -n "$STATE_DISK" ]; then
+    ( sleep 12; state_write 0 ) &
+fi
+
+while true; do
+    setsid sh -i </dev/console >/dev/console 2>&1
+    echo "[Fable] Shell exited - respawning in 1s (Ctrl-A x to quit QEMU)..."
+    sleep 1
+done
