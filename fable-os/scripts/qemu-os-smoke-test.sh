@@ -50,7 +50,7 @@ check1() {
 check1 "boot: Linux 7.3.0-Fable aarch64"
 check1 "Fable OS 1.0"
 check1 "framebuffer: /dev/fb0 1280,800 32bpp"
-check1 "/dev/input/event0"
+check1 "input: event0"
 check1 "FABLE_UI_SELFTEST_OK"
 check1 "FABLE_OS_TEST_OK"
 echo "[os-smoke] Phase 1 qemu rc=$RC1"
