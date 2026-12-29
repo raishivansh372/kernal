@@ -1,0 +1,127 @@
+#!/bin/sh
+# Fable OS 1.0 — init (PID 1)
+# Root from first boot · Fable Safety Guard · iOS-style FableUI on framebuffer
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root
+export TERM=linux
+umask 022
+
+log() { echo "[fable-os] $*"; }
+
+# ---------- 1. Core filesystems ----------
+mkdir -p /proc /sys /dev /dev/pts /dev/shm /tmp /run /root /var/log /etc/fable
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts 2>/dev/null
+mount -t tmpfs -o mode=1777,size=128M tmpfs /tmp 2>/dev/null
+mount -t tmpfs -o mode=755,size=16M tmpfs /run 2>/dev/null
+hostname fable-os 2>/dev/null || echo fable-os > /proc/sys/kernel/hostname 2>/dev/null
+
+# ---------- 2. Kernel command line ----------
+CMDLINE="$(cat /proc/cmdline 2>/dev/null)"
+getarg() {
+    for a in $CMDLINE; do
+        case "$a" in
+            "$1"=*) echo "${a#*=}"; return ;;
+        esac
+    done
+}
+TEST_MODE="$(getarg fable.test)"
+SHELL_MODE="$(getarg fable.shell)"
+
+# ---------- 3. Smoothness + performance defaults ----------
+[ -w /proc/sys/vm/swappiness ] && echo 20 > /proc/sys/vm/swappiness 2>/dev/null
+[ -w /proc/sys/vm/vfs_cache_pressure ] && echo 80 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null
+[ -w /proc/sys/kernel/sched_child_runs_first ] && echo 1 > /proc/sys/kernel/sched_child_runs_first 2>/dev/null
+for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    [ -w "$g" ] && echo performance > "$g" 2>/dev/null
+done
+
+log "=============================================================="
+log " Fable OS 1.0  ·  Fable Kernel Linux 7.3 LTS  ·  arm64/QEMU"
+log " root from first boot (uid $(id -u))  ·  Safety Guard active"
+log "=============================================================="
+log "boot: $(uname -srm 2>/dev/null)"
+log "cmdline: $CMDLINE"
+
+# ---------- 4. Wait for framebuffer + input devices ----------
+i=0
+while [ "$i" -lt 60 ] && [ ! -e /dev/fb0 ]; do
+    usleep 100000 2>/dev/null || sleep 1
+    i=$((i + 1))
+done
+i=0
+while [ "$i" -lt 40 ] && ! ls /dev/input/event* >/dev/null 2>&1; do
+    usleep 100000 2>/dev/null || sleep 1
+    i=$((i + 1))
+done
+
+if [ -e /dev/fb0 ]; then
+    FBINFO="$(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null || echo present)"
+    FBBPP="$(cat /sys/class/graphics/fb0/bits_per_pixel 2>/dev/null || echo '?')"
+    log "framebuffer: /dev/fb0 ${FBINFO} ${FBBPP}bpp"
+else
+    log "framebuffer: /dev/fb0 NOT FOUND"
+fi
+log "input: $(ls /dev/input 2>/dev/null | tr '\n' ' ')"
+log "fonts: $(ls /usr/share/fonts/fable 2>/dev/null | tr '\n' ' ')"
+
+# ---------- 5. Safety Guard + root shell environment ----------
+if [ -f /etc/fable/guard.sh ]; then
+    . /etc/fable/guard.sh
+    export FABLE_GUARD_STATE
+fi
+
+launch_serial_shell() {
+    log "starting root shell on ttyAMA0 (Safety Guard active, try: fable-guard status)"
+    log "serial logins: uid 0 · root · no password"
+    if [ -c /dev/ttyAMA0 ]; then
+        exec setsid sh -c 'exec sh -l </dev/ttyAMA0 >/dev/ttyAMA0 2>&1'
+    fi
+    exec setsid sh -c 'exec sh -l </dev/console >/dev/console 2>&1'
+}
+
+if [ -n "$SHELL_MODE" ]; then
+    launch_serial_shell
+fi
+
+# ---------- 6. Test / self-test mode (used by CI) ----------
+if [ -n "$TEST_MODE" ]; then
+    log "test mode: running FableUI host-independent selftest on this guest"
+    /usr/bin/fableui --selftest --font-regular /usr/share/fonts/fable/DejaVuSans.ttf \
+        --font-bold /usr/share/fonts/fable/DejaVuSans-Bold.ttf
+    RC=$?
+    log "test mode: fableui --selftest rc=$RC"
+    if [ "$RC" -eq 0 ]; then
+        log "FABLE_OS_TEST_OK kernel=$(uname -r) guard=ok inputs=$(ls /dev/input 2>/dev/null | wc -l)"
+    else
+        log "FABLE_OS_TEST_FAIL rc=$RC"
+    fi
+    sync
+    poweroff -f 2>/dev/null || reboot -f 2>/dev/null
+    sleep 2
+    while true; do sleep 60; done
+fi
+
+# ---------- 7. Launch the graphical Fable OS ----------
+if [ ! -e /dev/fb0 ]; then
+    log "no framebuffer device; falling back to serial root shell"
+    launch_serial_shell
+fi
+
+TRIES=0
+while [ "$TRIES" -lt 3 ]; do
+    log "launching FableUI (--live) · 1280x800 · 60fps target"
+    /usr/bin/fableui --live --font-regular /usr/share/fonts/fable/DejaVuSans.ttf \
+        --font-bold /usr/share/fonts/fable/DejaVuSans-Bold.ttf
+    RC=$?
+    log "FableUI exited rc=$RC"
+    TRIES=$((TRIES + 1))
+    # Poweroff and reboot never return here; a return means a crash/exit.
+    sleep 1
+done
+
+log "FableUI failed to stay alive; starting serial root shell fallback"
+launch_serial_shell

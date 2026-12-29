@@ -73,9 +73,14 @@ dkms.conf
 # User local QEMU test downloads
 fable-qemu/
 
-# Fable Kernel build cache & outputs
+# Fable Kernel / Fable OS build cache & outputs
 fable-kernel/.cache/
 fable-kernel/build/
+fable-os/.cache/
+fable-os/build/
 fable-kernel/*.img
 *.img
 *.tar.xz
+# Python
+__pycache__/
+*.pyc

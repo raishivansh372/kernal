@@ -41,18 +41,41 @@ void cv_copy(Canvas *dst, const Canvas *src) {
     }
 }
 
+/* Straight-alpha "source over" pixel blend: works on opaque and transparent canvases. */
+static inline void blend_px(uint32_t *p, int sr, int sg, int sb, int sa) {
+    if (sa <= 0) return;
+    uint32_t d = *p;
+    int da = (int)(d >> 24);
+    if (sa >= 255 && da >= 255) { *p = 0xFF000000u | ((uint32_t)sr << 16) | ((uint32_t)sg << 8) | (uint32_t)sb; return; }
+    if (da == 0) { *p = ((uint32_t)sa << 24) | ((uint32_t)sr << 16) | ((uint32_t)sg << 8) | (uint32_t)sb; return; }
+    int dr = (int)((d >> 16) & 255), dg = (int)((d >> 8) & 255), db = (int)(d & 255);
+    if (da >= 255) {
+        int ia = 255 - sa;
+        int r = (sr * sa + dr * ia) / 255;
+        int g = (sg * sa + dg * ia) / 255;
+        int b = (sb * sa + db * ia) / 255;
+        *p = 0xFF000000u | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+        return;
+    }
+    int ia = 255 - sa;
+    int dst_w = da * ia;                 // 0..65025
+    int outA = sa * 255 + dst_w;         // scaled by 255
+    outA = outA / 255;
+    if (outA <= 0) { *p = 0; return; }
+    if (outA > 255) outA = 255;
+    int denom = outA * 255;
+    int num_r = sr * sa * 255 + dr * dst_w;
+    int num_g = sg * sa * 255 + dg * dst_w;
+    int num_b = sb * sa * 255 + db * dst_w;
+    int r = num_r / denom, g = num_g / denom, b = num_b / denom;
+    *p = ((uint32_t)outA << 24) | ((uint32_t)(r & 255) << 16) | ((uint32_t)(g & 255) << 8) | (uint32_t)(b & 255);
+}
+
 void g_blend(Canvas *c, int x, int y, uint32_t col, int a) {
     if (a <= 0 || x < 0 || y < 0 || x >= c->w || y >= c->h) return;
     a = a * (int)(col >> 24) / 255;
     if (a <= 0) return;
-    uint32_t *p = &c->px[(size_t)y * c->w + x];
-    if (a >= 255) { *p = 0xFF000000u | (col & 0x00FFFFFFu); return; }
-    uint32_t d = *p;
-    int ia = 256 - a;
-    int r = (((col >> 16) & 255) * a + ((d >> 16) & 255) * ia) >> 8;
-    int g = (((col >> 8) & 255) * a + ((d >> 8) & 255) * ia) >> 8;
-    int b = ((col & 255) * a + (d & 255) * ia) >> 8;
-    *p = 0xFF000000u | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+    blend_px(&c->px[(size_t)y * c->w + x], (int)((col >> 16) & 255), (int)((col >> 8) & 255), (int)(col & 255), a);
 }
 
 static void fill_rect_raw(Canvas *c, int x0, int y0, int x1, int y1, uint32_t col, int a) {
@@ -71,16 +94,10 @@ static void fill_rect_raw(Canvas *c, int x0, int y0, int x1, int y1, uint32_t co
         }
         return;
     }
-    int ia = 256 - a, sr = (rgb >> 16) & 255, sg = (rgb >> 8) & 255, sb = rgb & 255;
+    int sr = (int)((rgb >> 16) & 255), sg = (int)((rgb >> 8) & 255), sb = (int)(rgb & 255);
     for (int y = y0; y < y1; y++) {
         uint32_t *p = c->px + (size_t)y * c->w + x0;
-        for (int x = x0; x < x1; x++, p++) {
-            uint32_t d = *p;
-            int r = (sr * a + ((d >> 16) & 255) * ia) >> 8;
-            int g = (sg * a + ((d >> 8) & 255) * ia) >> 8;
-            int b = (sb * a + (d & 255) * ia) >> 8;
-            *p = 0xFF000000u | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
-        }
+        for (int x = x0; x < x1; x++, p++) blend_px(p, sr, sg, sb, a);
     }
 }
 
@@ -127,13 +144,7 @@ static void rrect_impl(Canvas *c, float x, float y, float w, float h, float r, u
             if (a <= 0) continue;
             int A = a * (int)(col >> 24) / 255;
             if (A <= 0) continue;
-            uint32_t *p = &row[px];
-            if (A >= 255) { *p = 0xFF000000u | (col & 0x00FFFFFFu); continue; }
-            uint32_t d = *p; int ia = 256 - A;
-            int R = (((col >> 16) & 255) * A + ((d >> 16) & 255) * ia) >> 8;
-            int G = (((col >> 8) & 255) * A + ((d >> 8) & 255) * ia) >> 8;
-            int B = ((col & 255) * A + (d & 255) * ia) >> 8;
-            *p = 0xFF000000u | ((uint32_t)R << 16) | ((uint32_t)G << 8) | (uint32_t)B;
+            blend_px(&row[px], (int)((col >> 16) & 255), (int)((col >> 8) & 255), (int)(col & 255), A);
         }
     }
 }
@@ -269,56 +280,49 @@ static inline void blend_into(Canvas *dst, int x, int y, uint32_t sc, int ga) {
     if (sa == 0 || ga <= 0) return;
     int a = sa * ga / 255;
     if (a <= 0) return;
-    uint32_t *p = &dst->px[(size_t)y * dst->w + x];
-    if (a >= 255) { *p = 0xFF000000u | (sc & 0x00FFFFFFu); return; }
-    uint32_t d = *p; int ia = 256 - a;
-    int R = (((sc >> 16) & 255) * a + ((d >> 16) & 255) * ia) >> 8;
-    int G = (((sc >> 8) & 255) * a + ((d >> 8) & 255) * ia) >> 8;
-    int B = ((sc & 255) * a + (d & 255) * ia) >> 8;
-    *p = 0xFF000000u | ((uint32_t)R << 16) | ((uint32_t)G << 8) | (uint32_t)B;
+    blend_px(&dst->px[(size_t)y * dst->w + x], (int)((sc >> 16) & 255), (int)((sc >> 8) & 255), (int)(sc & 255), a);
 }
 
 void g_blit(Canvas *dst, float fx, float fy, float fw, float fh, const Canvas *src, int alpha) {
     if (alpha <= 0 || fw <= 0 || fh <= 0) return;
-    int dx0 = (int)lroundf(fx), dy0 = (int)lroundf(fy);
-    int dw = (int)lroundf(fw), dh = (int)lroundf(fh);
-    int sx0 = 0, sy0 = 0;
-    if (dx0 < 0) { sx0 = -dx0; dx0 = 0; }
-    if (dy0 < 0) { sy0 = -dy0; dy0 = 0; }
-    int ex = (int)lroundf(fx) + dw, ey = (int)lroundf(fy) + dh;
-    if (ex > dst->w) ex = dst->w; if (ey > dst->h) ey = dst->h;
-    int cw = ex - ((int)lroundf(fx) + sx0 > 0 ? (int)lroundf(fx) + sx0 : 0);
-    int ch = ey - ((int)lroundf(fy) + sy0 > 0 ? (int)lroundf(fy) + sy0 : 0);
-    if (cw <= 0 || ch <= 0) return;
-    // 1:1 fast path
-    if (dw == src->w && dh == src->h) {
-        int start_x = (int)lroundf(fx) + sx0, start_y = (int)lroundf(fy) + sy0;
-        for (int y = 0; y < ch; y++) {
-            int sy = start_y + y;
-            if (sy < 0 || sy >= src->h || start_y + y >= dst->h) continue;
-            uint32_t *drow = dst->px + (size_t)(start_y + y) * dst->w;
+    int x0 = (int)floorf(fx), y0 = (int)floorf(fy);
+    int x1 = (int)ceilf(fx + fw), y1 = (int)ceilf(fy + fh);
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
+    if (x1 > dst->w) x1 = dst->w; if (y1 > dst->h) y1 = dst->h;
+    // 1:1 fast path (dst pixel -> src pixel offset)
+    if ((int)lroundf(fw) == src->w && (int)lroundf(fh) == src->h && x1 > x0 && y1 > y0) {
+        int ox = (int)lroundf(fx), oy = (int)lroundf(fy);
+        for (int y = y0; y < y1; y++) {
+            int sy = y - oy;
+            if (sy < 0 || sy >= src->h) continue;
+            uint32_t *drow = dst->px + (size_t)y * dst->w;
             const uint32_t *srow = src->px + (size_t)sy * src->w;
-            for (int x = 0; x < cw; x++) {
-                int sx = start_x + x;
+            for (int x = x0; x < x1; x++) {
+                int sx = x - ox;
                 if (sx < 0 || sx >= src->w) continue;
                 uint32_t sc = srow[sx];
-                if (!(sc >> 24)) continue;
-                if ((sc >> 24) == 255 && alpha == 255) drow[sx] = 0xFF000000u | (sc & 0x00FFFFFFu);
-                else blend_into(dst, sx, start_y + y, sc, alpha);
+                int sa = (int)(sc >> 24);
+                if (!sa) continue;
+                if (sa == 255 && alpha == 255) drow[x] = 0xFF000000u | (sc & 0x00FFFFFFu);
+                else blend_into(dst, x, y, sc, alpha);
             }
         }
         return;
     }
-    for (int y = dy0; y < ey; y++) {
-        float v = ((float)(y - (int)lroundf(fy)) + 0.5f) / (float)dh;
+    for (int y = y0; y < y1; y++) {
+        float v = ((float)y + 0.5f - fy) / fh;
+        if (v < 0 || v >= 1) continue;
         int sy = clampi((int)(v * src->h), 0, src->h - 1);
         const uint32_t *srow = src->px + (size_t)sy * src->w;
-        for (int x = dx0; x < ex; x++) {
-            float u = ((float)(x - (int)lroundf(fx)) + 0.5f) / (float)dw;
+        for (int x = x0; x < x1; x++) {
+            float u = ((float)x + 0.5f - fx) / fw;
+            if (u < 0 || u >= 1) continue;
             int sx = clampi((int)(u * src->w), 0, src->w - 1);
             uint32_t sc = srow[sx];
-            if (!(sc >> 24)) continue;
-            blend_into(dst, x, y, sc, alpha);
+            int sa = (int)(sc >> 24);
+            if (!sa) continue;
+            if (sa == 255 && alpha == 255) dst->px[(size_t)y * dst->w + x] = 0xFF000000u | (sc & 0x00FFFFFFu);
+            else blend_into(dst, x, y, sc, alpha);
         }
     }
 }
@@ -342,13 +346,7 @@ void g_blit_rrect_region(Canvas *dst, float fx, float fy, float fw, float fh, fl
             int isx = clampi((int)(u * sw + sx), 0, src->w - 1);
             uint32_t sc = srow[isx];
             int a = (int)(alpha * cov + 0.5f);
-            uint32_t *p = &dst->px[(size_t)y * dst->w + x];
-            if (a >= 255) { *p = 0xFF000000u | (sc & 0x00FFFFFFu); continue; }
-            uint32_t d = *p; int ia = 256 - a;
-            int R = (((sc >> 16) & 255) * a + ((d >> 16) & 255) * ia) >> 8;
-            int G = (((sc >> 8) & 255) * a + ((d >> 8) & 255) * ia) >> 8;
-            int B = ((sc & 255) * a + (d & 255) * ia) >> 8;
-            *p = 0xFF000000u | ((uint32_t)R << 16) | ((uint32_t)G << 8) | (uint32_t)B;
+            blend_px(&dst->px[(size_t)y * dst->w + x], (int)((sc >> 16) & 255), (int)((sc >> 8) & 255), (int)(sc & 255), a);
         }
     }
 }

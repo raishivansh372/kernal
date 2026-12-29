@@ -1,0 +1,118 @@
+name: Fable OS (iOS-style UI · QEMU arm64)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'fable-os/**'
+      - '.github/workflows/fable-os.yml'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build UI + live QEMU boot + release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc gcc-aarch64-linux-gnu zlib1g-dev fonts-dejavu-core \
+            cpio gzip curl python3 file ca-certificates \
+            qemu-system-arm ipxe-qemu
+
+      - name: Restore Fable OS build cache
+        uses: actions/cache@v4
+        with:
+          path: fable-os/.cache
+          key: fable-os-cache-alpine-3.25.1-kernel-v1-${{ hashFiles('fable-os/scripts/build-os.sh') }}
+          restore-keys: fable-os-cache-
+
+      - name: Build Fable OS (UI renderer, cross-compile, rootfs, bundle)
+        run: bash fable-os/scripts/build-os.sh
+
+      - name: QEMU smoke test (selftest + live FableUI + framebuffer screenshots)
+        run: bash fable-os/scripts/qemu-os-smoke-test.sh
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist/screenshots
+          cp fable-os/build/out/Image dist/
+          cp fable-os/build/out/fable-os.cpio.gz dist/
+          cp fable-os/build/out/run-fable-os.sh dist/
+          cp fable-os/build/out/fable-os-arm64.tar.gz dist/
+          cp fable-os/build/out/SHA256SUMS dist/
+          cp fable-os/build/out/qemu-live-lock.png dist/
+          cp fable-os/build/out/qemu-live-home.png dist/
+          cp fable-os/screenshots/*.png dist/screenshots/
+          cp fable-os/build/host-selftest.log dist/
+          cp fable-os/build/render.log dist/
+          cp fable-os/build/qemu-os-test.log dist/
+          cp fable-os/build/qemu-os-live.log dist/
+          ls -lh dist dist/screenshots
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fable-os-qemu-arm64
+          path: dist/**
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fable-os-v1.0-qemu
+          name: Fable OS v1.0 — iOS-style UI on Fable Kernel 7.3 LTS (QEMU arm64)
+          body: |
+            ## Fable OS v1.0 (QEMU arm64)
+
+            A complete, bootable **iOS-style Linux OS** built on **Fable Kernel 7.3 LTS** (aarch64 · QEMU `virt`).
+
+            - 🍎 **iOS-like home screen** — lock screen, 2-page app grid, widgets page, dock, frosted glass, status bar
+            - 🎞️ **Smooth animations** — 60fps paced renderer, spring/eased tweens, zoom app-open/close transitions
+            - 🕹️ **Control Center** — Wi-Fi / Bluetooth / Airplane / Dark Mode tiles, brightness & volume sliders, wallpaper picker
+            - ⌨️ **On-screen QWERTY + symbols keyboard** and physical/USB keyboard + mouse/tablet (`virtio-tablet-pci`, `virtio-keyboard-pci`)
+            - 📱 **Apps** — Calculator, Terminal (real shell, Safety Guard sourced), Settings, Notes, Clock, Photos, Weather, Calendar, Files, Fable AI
+            - 🌗 **Dark & Light themes** with 6 procedural wallpapers + blurred wallpaper caches
+            - 🔓 **Root from first boot** — Safety Guard active, `fable-guard status` in Terminal
+            - 🖼️ **17 rendered UI scenes** + real framebuffer screenshots captured from a live QEMU boot (`qemu-live-lock.png`, `qemu-live-home.png`)
+
+            ### Test with QEMU (aarch64)
+
+            ```sh
+            # Termux: pkg install qemu-system-aarch64-headless
+            tar -xzf fable-os-arm64.tar.gz
+            ./run-fable-os.sh              # headless VNC on 127.0.0.1:5900
+            ./run-fable-os.sh --gui        # graphical window (needs GTK/SDL or X11/Wayland)
+            ./run-fable-os.sh --shell      # serial root shell (no UI)
+            ./run-fable-os.sh --test       # automated self-test and poweroff
+            ```
+
+            Connect any VNC viewer to `127.0.0.1:5900`. On the lock screen: slide up with the mouse or press **Enter**.
+            Top-right corner opens **Control Center**; drag left on the home wallpaper for the **Widgets** page.
+
+            Root shell fallback: `./run-fable-os.sh --shell` → try `fable-guard status`, `uname -a`.
+          files: |
+            dist/Image
+            dist/fable-os.cpio.gz
+            dist/run-fable-os.sh
+            dist/fable-os-arm64.tar.gz
+            dist/SHA256SUMS
+            dist/qemu-live-lock.png
+            dist/qemu-live-home.png
+            dist/screenshots/*.png
+            dist/host-selftest.log
+            dist/render.log
+            dist/qemu-os-test.log
+            dist/qemu-os-live.log
+          overwrite_files: true
+          fail_on_unmatched_files: true

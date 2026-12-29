@@ -88,6 +88,47 @@ Quit QEMU with **Ctrl-A** then **X**.
 
 ---
 
+## 📱 Fable OS (iOS-style UI)
+
+**[Fable OS 1.0](fable-os/)** is a complete bootable Linux userspace sitting on
+top of this kernel: a hand-written iOS-style framebuffer UI (`fableui`) —
+lock screen, home grid, widgets, frosted dock, Control Center, on-screen
+keyboard, dark/light themes, and 10 working apps (Calculator, Terminal,
+Settings, Notes, Clock, Photos, Weather, Calendar, Files, Fable AI) — plus
+root-from-first-boot and the Fable Safety Guard.
+
+[![Fable OS CI](https://img.shields.io/github/actions/workflow/status/raishivansh372/kernal/fable-os.yml?label=Fable%20OS&style=for-the-badge&logo=githubactions&logoColor=white)](../../actions/workflows/fable-os.yml)
+
+<p align="center">
+  <img src="fable-os/screenshots/01-lock.png" width="31%" alt="Fable OS lock screen">
+  <img src="fable-os/screenshots/02-home.png" width="31%" alt="Fable OS home screen">
+  <img src="fable-os/screenshots/05-control-center.png" width="31%" alt="Fable OS Control Center">
+</p>
+<p align="center">
+  <img src="fable-os/screenshots/04-settings.png" width="31%" alt="Fable OS Settings">
+  <img src="fable-os/screenshots/07-terminal.png" width="31%" alt="Fable OS Terminal">
+  <img src="fable-os/screenshots/16-light-home.png" width="31%" alt="Fable OS light theme">
+</p>
+
+### Run Fable OS in QEMU
+
+Grab the **`fable-os-v1.0-qemu`** release (or workflow artifact) and:
+
+```sh
+# Termux: pkg install qemu-system-aarch64-headless
+tar -xzf fable-os-arm64.tar.gz
+./run-fable-os.sh              # headless VNC on 127.0.0.1:5900
+./run-fable-os.sh --gui        # graphical window (GTK/SDL or Termux:X11)
+./run-fable-os.sh --shell      # serial root shell (no UI)
+./run-fable-os.sh --test       # automated self-test and poweroff
+```
+
+Connect a VNC viewer to `127.0.0.1:5900`. Drag up (or press **Enter**) to unlock;
+drag left on the home wallpaper for the Widgets page; click the top-right corner
+for Control Center. Full details and all 17 screenshots: **[fable-os/README.md](fable-os/README.md)**.
+
+---
+
 ## 🏗️ How it's built
 
 ```
@@ -145,6 +186,7 @@ bash scripts/qemu-smoke-test.sh
 ## 🗺️ Roadmap
 
 - [x] **v1.0** — Linux 7.3 LTS · QEMU arm64 · splash animation · root + Safety Guard · CI release
+- [x] **Fable OS 1.0** — iOS-style framebuffer UI · 10 apps · Control Center · on-screen keyboard · dark/light themes · live QEMU screenshots
 - [ ] **v1.1** — More Fable tuning (scheduler latency, zram auto-setup, boot splash variations)
 - [ ] **v1.2** — Custom kernel logo + early boot animation in kernel
 - [ ] **Fable Linux for Redmi 8 (`olive`)** — mainline 7.x with `lk2nd` (needs unlocked bootloader)

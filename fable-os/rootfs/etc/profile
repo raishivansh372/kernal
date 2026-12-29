@@ -1,0 +1,12 @@
+# Fable OS 1.0 — interactive root shell profile
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root
+export PS1='fable:~# '
+export FABLE_GUARD_STATE="${FABLE_GUARD_STATE:-on}"
+if [ -f /etc/fable/guard.sh ]; then
+    . /etc/fable/guard.sh
+fi
+if [ -t 1 ]; then
+    echo "Fable OS 1.0 · Fable Kernel $(uname -r) · root from first boot"
+    echo "Safety Guard: ON — try 'fable-guard status'  (blocks brick-prone raw writes)"
+fi
