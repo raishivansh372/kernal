@@ -52,6 +52,10 @@ python3 "$ROOT/scripts/apply_fable.py" "$SRC"
 # ---------- 3. Configure (arm64 defconfig + Fable fragment) ----------
 export ARCH=arm64
 export CROSS_COMPILE="$CROSS"
+if command -v ccache >/dev/null 2>&1 && [ -z "${CC:-}" ]; then
+    export CC="ccache ${CROSS}gcc"
+    echo "[fable] using ccache for kernel compilation"
+fi
 pushd "$SRC" >/dev/null
 make -s defconfig
 scripts/kconfig/merge_config.sh -m .config "$ROOT/configs/fable.fragment" >/dev/null
@@ -74,6 +78,7 @@ rm -rf "$IR"
 mkdir -p "$IR"
 tar -xzf "$ALPINE_TAR" -C "$IR"
 mkdir -p "$IR/dev" "$IR/proc" "$IR/sys" "$IR/tmp" "$IR/run" "$IR/root" "$IR/etc/fable" "$IR/usr/bin"
+rm -f "$IR/init"
 cp -f "$ROOT/initramfs/init" "$IR/init"
 chmod 755 "$IR/init"
 cp -f "$ROOT/initramfs/etc/fable/guard.sh" "$IR/etc/fable/guard.sh"

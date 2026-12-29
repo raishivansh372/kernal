@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   build:
@@ -25,8 +26,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc-aarch64-linux-gnu flex bison bc libssl-dev libelf-dev \
-            cpio xz-utils python3 qemu-system-arm ca-certificates curl
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross flex bison bc \
+            libssl-dev libelf-dev cpio xz-utils python3 qemu-system-arm \
+            ca-certificates curl ccache
 
       - name: Cache Linux source tarball
         uses: actions/cache@v4
@@ -34,7 +36,17 @@ jobs:
           path: fable-kernel/.cache
           key: fable-kernel-sources-linux-7.3-alpine-3.25.1-v1
 
+      - name: Cache ccache (faster kernel rebuilds)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: fable-ccache-v1-${{ hashFiles('fable-kernel/configs/fable.fragment') }}
+          restore-keys: fable-ccache-v1-
+
       - name: Build Fable Kernel (Image + initramfs + splash)
+        env:
+          CCACHE_COMPRESS: "true"
+          CCACHE_MAXSIZE: "1G"
         run: bash fable-kernel/scripts/build.sh
 
       - name: QEMU smoke test (boot, splash, root, guard)
@@ -97,3 +109,17 @@ jobs:
             dist/qemu-smoke.log
           overwrite_files: true
           fail_on_unmatched_files: true
+
+      - name: First-boot notification (GitHub issue → email)
+        if: github.ref == 'refs/heads/main' && success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REL_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/fable-v1.0-qemu
+        run: |
+          if gh issue list --repo "${{ github.repository }}" --state all --search "in:title Fable Kernel first boot succeeded" --json title --jq '.[].title' | grep -q "Fable Kernel first boot succeeded"; then
+            echo "First-boot issue already exists; skipping duplicate."
+            exit 0
+          fi
+          BODY=$(printf '@raishivansh372 🎉 **Fable Kernel 7.3 LTS completed its first QEMU boot!**\n\n- Kernel: `Linux 7.3.0-Fable` (aarch64)\n- Boot animation: rendered on framebuffer ✅\n- Root from first boot: uid 0 ✅\n- Fable Safety Guard: active ✅\n- Workflow run: %s\n- Release: %s\n' "$RUN_URL" "$REL_URL")
+          gh issue create --repo "${{ github.repository }}" --title "✅ Fable Kernel first boot succeeded in QEMU" --body "$BODY"

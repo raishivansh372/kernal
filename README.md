@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="fable-kernel/assets/fable-banner.svg" alt="Fable Kernel 7.3 LTS banner" width="100%">
+
 # ⚡ Fable Kernel
 
 ### *Smooth. Fast. Safe-root. — My own kernel, built on Linux 7.3 LTS.*

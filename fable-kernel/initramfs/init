@@ -133,7 +133,7 @@ if [ "$TEST_MODE" = 1 ]; then
     echo "FABLE_MARK root=uid$(id -u)"
     echo "FABLE_BOOT_OK"
     sync
-    poweroff -f
+    poweroff -f 2>/dev/null || busybox poweroff -f 2>/dev/null || reboot -f
 fi
 
 # ---------- interactive root shell (root from first boot) ----------
@@ -151,7 +151,11 @@ if [ -n "$STATE_DISK" ]; then
 fi
 
 while true; do
-    setsid sh -i </dev/console >/dev/console 2>&1
+    if command -v setsid >/dev/null 2>&1; then
+        setsid sh -i </dev/console >/dev/console 2>&1
+    else
+        sh -i </dev/console >/dev/console 2>&1
+    fi
     echo "[Fable] Shell exited - respawning in 1s (Ctrl-A x to quit QEMU)..."
     sleep 1
 done
