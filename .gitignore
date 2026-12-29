@@ -63,3 +63,7 @@ dkms.conf
 # System
 .DS_Store
 *.log
+
+# Secrets (never commit)
+.ssh/
+.env
