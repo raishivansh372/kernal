@@ -74,7 +74,7 @@ class FableSliderView @JvmOverloads constructor(
         iconDrawable?.let { d ->
             val size = context.dp(20)
             val cx = rect.centerX()
-            val cy = rect.bottom - context.dp(13f) - size / 2f
+            val cy = rect.bottom - context.dpF(13f) - size / 2f
             d.setTint(if (value > 0.24f) 0xCC1C1C1E.toInt() else 0xF2FFFFFF.toInt())
             d.setBounds(
                 (cx - size / 2f).toInt(), (cy - size / 2f).toInt(),

@@ -33,7 +33,6 @@ class AppIconView @JvmOverloads constructor(
         label.setTextColor(Color.WHITE)
         label.textSize = 11.5f
         label.maxLines = 1
-        label.lines = 1
         label.ellipsize = TextUtils.TruncateAt.END
         label.includeFontPadding = false
         label.setShadowLayer(4f, 0f, 1f, 0xB3000000.toInt())
