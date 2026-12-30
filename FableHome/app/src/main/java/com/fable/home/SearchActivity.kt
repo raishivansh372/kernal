@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.Toast
@@ -36,6 +37,10 @@ class SearchActivity : Activity() {
         })
         filterApps("")
         input.requestFocus()
+        input.post {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -47,8 +52,10 @@ class SearchActivity : Activity() {
         grid.removeAllViews()
         val q = query.trim().lowercase()
         val list = if (q.isEmpty()) apps else apps.filter { it.label.lowercase().contains(q) }
+        val widthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val iconDp = (widthDp * 0.156f).toInt().coerceIn(52, 66)
         for (entry in list) {
-            val icon = AppIconView(this).apply { bind(entry, true, 58) }
+            val icon = AppIconView(this).apply { bind(entry, true, iconDp) }
             icon.setOnClickListener {
                 try {
                     startActivity(entry.intent)
@@ -63,7 +70,7 @@ class SearchActivity : Activity() {
             lp.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
-            lp.setMargins(dp(3), dp(2), dp(3), dp(9))
+            lp.setMargins(dp(3), dp(2), dp(3), dp(8))
             grid.addView(icon, lp)
         }
     }

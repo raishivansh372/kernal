@@ -2,13 +2,15 @@
 
 FableOS Phone turns a **Redmi 8 (olive, arm64)** into an iPhone-like Android:
 
-- **Fable Home 2.0** — hand-written iOS-style launcher (Kotlin + plain Views/XML, zero Google deps)
-  - iOS status bar (time, cellular bars, Wi-Fi, battery icon), 4×6 home grid, page dots,
-    glass dock, glass Search pill, home indicator
+- **Fable Home 2.1** — hand-written iOS-style launcher (Kotlin + plain Views/XML, zero Google deps)
+  - iOS status bar (time, cellular bars, Wi-Fi, battery icon), true 4×6 home grid with
+    equal-height rows and centred icons/labels, page dots, glass dock, glass Search pill,
+    home indicator; icon size adapts to screen width
   - hand-drawn iOS icons: Phone, Messages, Safari compass, Camera lens, Photos flower,
     Settings gears, Calendar (real date), analog Clock (real time), Calculator, Notes,
-    Files, Weather, Music, App Store, Mail, Contacts + generic fallback with squircle mask
-  - **App Library 2.0** — category cards with 3+1 icon preview (Suggestions, Communication,
+    Files, Weather, Music, App Store, Mail, Contacts, Maps + generic app icons centre-cropped
+    into the iOS squircle (fallback letter tiles use iOS gradients)
+  - **App Library** — category cards with 3×3 mini icon previews (Suggestions, Communication,
     Creativity, Utilities, Other) that open full category pages
   - **Spotlight-style Search** — tap the Search pill, live filtering of all installed apps
   - **Control Center 2.0** — swipe down / tap top-right: glass connectivity module with circular

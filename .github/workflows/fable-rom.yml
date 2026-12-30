@@ -131,13 +131,19 @@ jobs:
           Test in an Android VM/emulator by using `system.img` as the system image.
           Works on any system-as-root arm64 device that accepts `arm64_b*` GSIs.
 
-          ### Fable Home 2.0 launcher (iOS same-to-same redesign)
-          - live iOS icons: analog Clock, Calendar with real date, Safari compass, Photos flower,
-            Camera lens, Settings gears, Calculator, Notes, Files, Weather, Music, App Store, Mail
+          ### Fable Home 2.1 launcher (iOS same-to-same redesign)
+          - live hand-drawn iOS icons: analog Clock, Calendar with real date, Safari compass,
+            Photos flower, Camera lens, Settings gears, Calculator, Notes, Files, Weather,
+            Music, App Store, Mail, Contacts, Maps
+          - generic apps rendered in an iOS squircle with aspect-correct centre-crop of the
+            real app icon; fallback letter tiles use iOS gradient palettes
+          - true 4×6 home grid: equal-height rows, icons + labels centred in each cell,
+            icon size scales with screen width (no clipping on 360dp phones)
+          - dock order follows iOS: Phone · Safari · Messages · Music
           - iOS status bar: time, signal bars, Wi-Fi, battery icon (no % text)
-          - 4×6 home grid, glass dock, glass Search pill, page dots, home indicator
-          - App Library 2.0: category cards with 3+1 icon preview opening category pages
-          - Control Center 2.0: glass connectivity module with circular toggles, pill
+          - glass dock, glass Search pill, animated page dots, home indicator
+          - App Library: category cards with 3×3 mini icon previews → full category pages
+          - Control Center: glass connectivity module with circular toggles, pill
             brightness/volume sliders, small glass tiles (Dark Mode, Wallpaper, Settings)
           - 4 iOS-style gradient wallpapers, glass UI, no Google dependencies
 
@@ -168,6 +174,9 @@ jobs:
             if gh release view fableos-phone-v2.0 >/dev/null 2>&1; then
               echo "[release] uploading to existing release"
               gh release upload fableos-phone-v2.0 $FILES --clobber
+              gh release edit fableos-phone-v2.0 \
+                --title "FableOS Phone 2.0 — iOS-style launcher + GSI ROMs (GApps / Vanilla)" \
+                --notes-file /tmp/release-notes.md
             else
               echo "[release] creating release fableos-phone-v2.0"
               gh release create fableos-phone-v2.0 $FILES \

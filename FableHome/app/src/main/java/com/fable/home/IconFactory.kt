@@ -18,7 +18,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import kotlin.math.min
+import kotlin.math.roundToInt
 
 object IconFactory {
     fun drawable(context: Context, entry: AppEntry, sizePx: Int): Drawable {
@@ -49,6 +49,10 @@ class IosIconDrawable(
     private val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    }
+    private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     }
     private val path = Path()
     private val rect = RectF()
@@ -84,8 +88,9 @@ class IosIconDrawable(
         canvas.translate(left, top)
         canvas.scale(s / 100f, s / 100f)
         path.reset()
-        path.addRoundRect(RectF(1f, 1f, 99f, 99f), 22.3f, 22.3f, Path.Direction.CW)
-        stroke.color = 0x26FFFFFF
+        path.addRoundRect(RectF(0.7f, 0.7f, 99.3f, 99.3f), 22.6f, 22.6f, Path.Direction.CW)
+        stroke.shader = null
+        stroke.color = 0x22FFFFFF
         stroke.strokeWidth = 1.1f
         canvas.drawPath(path, stroke)
         canvas.restore()
@@ -95,12 +100,16 @@ class IosIconDrawable(
 
     private fun bg(canvas: Canvas, c1: Int, c2: Int) {
         fill.shader = LinearGradient(
-            0f, 0f, 100f, 100f,
+            0f, 0f, 0f, 100f,
             intArrayOf(c1, c2), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, 100f, 100f, fill)
         fill.shader = RadialGradient(
-            28f, 16f, 76f, 0x3DFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
+            28f, 14f, 78f, 0x30FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, 100f, 100f, fill)
+        fill.shader = RadialGradient(
+            75f, 95f, 55f, 0x24000000, 0x00000000, Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, 100f, 100f, fill)
         fill.shader = null
@@ -110,6 +119,20 @@ class IosIconDrawable(
         fill.shader = LinearGradient(
             0f, 0f, 0f, 100f,
             intArrayOf(c1, c2, c3), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, 100f, 100f, fill)
+        fill.shader = RadialGradient(
+            28f, 14f, 78f, 0x30FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, 100f, 100f, fill)
+        fill.shader = null
+    }
+
+    private fun whiteBg(canvas: Canvas) {
+        fill.shader = LinearGradient(
+            0f, 0f, 0f, 100f,
+            intArrayOf(0xFFFFFFFF.toInt(), 0xFFF1F1F6.toInt()),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, 100f, 100f, fill)
         fill.shader = null
@@ -135,13 +158,12 @@ class IosIconDrawable(
         cy: Float,
         size: Float,
         color: Int,
-        bold: Boolean = false
+        paint: Paint = textPaint
     ) {
-        val p = if (bold) boldPaint else textPaint
-        p.color = color
-        p.textSize = size
-        val fm = p.fontMetrics
-        canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, p)
+        paint.color = color
+        paint.textSize = size
+        val fm = paint.fontMetrics
+        canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, paint)
     }
 
     // ---------------- role icons ----------------
@@ -164,114 +186,136 @@ class IosIconDrawable(
             "contacts" -> drawContacts(canvas)
             "store" -> drawStore(canvas)
             "email" -> drawMail(canvas)
+            "maps" -> drawMaps(canvas)
             else -> drawGeneric(canvas)
         }
     }
 
     private fun drawPhone(canvas: Canvas) {
-        bg(canvas, 0xFF65E56B.toInt(), 0xFF1FC93E.toInt())
-        vector(canvas, R.drawable.ic_phone, Color.WHITE, 24f, 23f, 76f, 77f)
+        bg(canvas, 0xFF6BF07A.toInt(), 0xFF12B838.toInt())
+        vector(canvas, R.drawable.ic_phone, Color.WHITE, 22f, 21f, 78f, 79f)
     }
 
     private fun drawMessages(canvas: Canvas) {
-        bg(canvas, 0xFF5BE86E.toInt(), 0xFF1FC93E.toInt())
+        bg(canvas, 0xFF6BF078.toInt(), 0xFF0ECB39.toInt())
         fill.shader = null
         fill.color = Color.WHITE
         path.reset()
-        path.addRoundRect(RectF(17f, 22f, 83f, 70f), 27f, 27f, Path.Direction.CW)
-        // speech tail
-        path.moveTo(31f, 63f)
-        path.quadTo(28f, 74f, 23f, 82f)
-        path.quadTo(38f, 78f, 47f, 68f)
+        path.addRoundRect(RectF(14f, 17f, 86f, 69f), 27f, 27f, Path.Direction.CW)
+        canvas.drawPath(path, fill)
+        // speech-bubble tail (bottom-left, like iOS Messages)
+        path.reset()
+        path.moveTo(33f, 60f)
+        path.cubicTo(31f, 72f, 25f, 81f, 15f, 87f)
+        path.cubicTo(33f, 87f, 48f, 79f, 57f, 67f)
         path.close()
         canvas.drawPath(path, fill)
     }
 
     private fun drawSafari(canvas: Canvas) {
-        bg(canvas, 0xFF3AC7FF.toInt(), 0xFF0066F5.toInt())
-        circle(canvas, 50f, 50f, 38f, 0xFFF6FBFF.toInt())
-        circle(canvas, 50f, 50f, 33.5f, 0xFFEAF4FF.toInt())
+        bg(canvas, 0xFF3CCBFF.toInt(), 0xFF0066F5.toInt())
+        circle(canvas, 50f, 50f, 39.5f, 0xFFF8FBFF.toInt())
+        circle(canvas, 50f, 50f, 34.5f, 0xFFE9F2FF.toInt())
         // compass ticks
-        stroke.color = 0xFF9BB6E8.toInt()
-        stroke.strokeWidth = 1.1f
         for (i in 0 until 60) {
-            if (i % 5 != 0) continue
+            val cardinal = i % 15 == 0
+            val major = i % 5 == 0
+            if (!major && i % 1 != 0) continue
             canvas.save()
             canvas.rotate(i * 6f, 50f, 50f)
-            canvas.drawLine(50f, 14f, 50f, 19f, stroke)
-            canvas.restore()
-        }
-        stroke.strokeWidth = 0.8f
-        for (i in 0 until 60) {
-            if (i % 5 == 0) continue
-            canvas.save()
-            canvas.rotate(i * 6f, 50f, 50f)
-            canvas.drawLine(50f, 15f, 50f, 18f, stroke)
+            stroke.color = if (cardinal) 0xFF6F86AB.toInt() else if (major) 0xFF9DB2D4.toInt() else 0xFFC3D2E8.toInt()
+            stroke.strokeWidth = if (cardinal) 1.7f else if (major) 1.2f else 0.8f
+            val outer = 15.5f
+            val inner = if (cardinal) 22.5f else if (major) 20.5f else 18.2f
+            canvas.drawLine(50f, outer, 50f, inner, stroke)
             canvas.restore()
         }
         // compass needle
         canvas.save()
         canvas.rotate(45f, 50f, 50f)
         fill.shader = null
-        fill.color = 0xFFD3D9E3.toInt()
+        fill.color = 0xFFD5DBE6.toInt()
         path.reset()
-        path.moveTo(50f, 82f)
+        path.moveTo(50f, 84f)
         path.lineTo(58f, 50f)
         path.lineTo(42f, 50f)
         path.close()
         canvas.drawPath(path, fill)
         fill.color = 0xFFFF3B30.toInt()
         path.reset()
-        path.moveTo(50f, 18f)
+        path.moveTo(50f, 16f)
         path.lineTo(58f, 50f)
         path.lineTo(42f, 50f)
         path.close()
         canvas.drawPath(path, fill)
         canvas.restore()
-        circle(canvas, 50f, 50f, 2.6f, 0xFFFFFFFF.toInt())
+        circle(canvas, 50f, 50f, 3.0f, Color.WHITE)
+        circle(canvas, 50f, 50f, 1.4f, 0xFFB9C4D6.toInt())
     }
 
     private fun drawCamera(canvas: Canvas) {
-        bg(canvas, 0xFF9A9AA0.toInt(), 0xFF4A4A4E.toInt())
-        circle(canvas, 50f, 53f, 26f, 0xFF1C1C1E.toInt())
-        stroke.color = 0xFFC7C7CC.toInt()
-        stroke.strokeWidth = 2.6f
-        canvas.drawCircle(50f, 53f, 24f, stroke)
+        bg(canvas, 0xFF9FA0A6.toInt(), 0xFF48484D.toInt())
+        circle(canvas, 50f, 53f, 27f, 0xFF18181A.toInt())
+        circle(canvas, 50f, 53f, 25f, 0xFF262629.toInt())
+        stroke.color = 0xFFC9C9CE.toInt()
+        stroke.strokeWidth = 2.8f
+        canvas.drawCircle(50f, 53f, 22.5f, stroke)
         fill.shader = RadialGradient(
-            44f, 45f, 22f,
-            intArrayOf(0xFF5A5A5E.toInt(), 0xFF18181A.toInt(), 0xFF050505.toInt()),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
+            43f, 44f, 24f,
+            intArrayOf(0xFF636A73.toInt(), 0xFF2A2D33.toInt(), 0xFF060608.toInt()),
+            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
         )
-        canvas.drawCircle(50f, 53f, 16.5f, fill)
+        canvas.drawCircle(50f, 53f, 17.5f, fill)
         fill.shader = null
-        circle(canvas, 43f, 45f, 3.6f, 0x66FFFFFF)
-        circle(canvas, 73f, 26f, 4.2f, 0xFFFFD60A.toInt())
+        // aperture hints
+        stroke.color = 0x553A3F47
+        stroke.strokeWidth = 1.1f
+        for (i in 0 until 6) {
+            canvas.save()
+            canvas.rotate(i * 60f, 50f, 53f)
+            canvas.drawLine(50f, 39f, 50f, 47f, stroke)
+            canvas.restore()
+        }
+        fill.shader = RadialGradient(
+            43f, 43f, 10f,
+            intArrayOf(0x66FFFFFF, 0x00FFFFFF),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(43f, 44f, 9f, fill)
+        fill.shader = null
+        circle(canvas, 76f, 25f, 4.2f, 0xFFFFD60A.toInt())
+        circle(canvas, 75f, 24f, 1.4f, 0x88FFFFFF)
     }
 
     private fun drawPhotos(canvas: Canvas) {
-        bg(canvas, 0xFFFFFFFF.toInt(), 0xFFF0F0F5.toInt())
+        whiteBg(canvas)
         val colors = intArrayOf(
             0xFFFFCC00.toInt(), 0xFFFF9500.toInt(), 0xFFFF3B30.toInt(), 0xFFFF2D55.toInt(),
             0xFFAF52DE.toInt(), 0xFF5856D6.toInt(), 0xFF0A84FF.toInt(), 0xFF34C759.toInt()
         )
+        fill.shader = null
         for (i in 0 until 8) {
             canvas.save()
             canvas.rotate(i * 45f, 50f, 50f)
-            fill.shader = null
             fill.color = colors[i]
-            fill.alpha = 225
-            rect.set(40.5f, 13f, 59.5f, 51f)
-            canvas.drawOval(rect, fill)
+            fill.alpha = 238
+            path.reset()
+            path.moveTo(50f, 50f)
+            path.cubicTo(39.5f, 43f, 35.5f, 28f, 42f, 17f)
+            path.cubicTo(45.5f, 11f, 54.5f, 11f, 58f, 17f)
+            path.cubicTo(64.5f, 28f, 60.5f, 43f, 50f, 50f)
+            path.close()
+            canvas.drawPath(path, fill)
             fill.alpha = 255
             canvas.restore()
         }
-        circle(canvas, 50f, 50f, 8.5f, 0x66FFFFFF)
+        circle(canvas, 50f, 50f, 5.2f, 0x88FFFFFF)
     }
 
     private fun drawSettings(canvas: Canvas) {
-        bg(canvas, 0xFFD1D1D6.toInt(), 0xFF6E6E73.toInt())
-        drawGear(canvas, 45f, 56f, 30f, 8, 0xFFF2F2F7.toInt(), 0xFF6E6E73.toInt(), 8.5f)
-        drawGear(canvas, 72f, 30f, 16f, 6, 0xFFE5E5EA.toInt(), 0xFF8E8E93.toInt(), 4.5f)
+        bg(canvas, 0xFFD5D5DA.toInt(), 0xFF6A6A70.toInt())
+        drawGear(canvas, 42f, 58f, 31f, 12, 0xFFF2F2F7.toInt(), 0xFF6F6F75.toInt(), 8.8f)
+        drawGear(canvas, 73f, 30f, 17f, 10, 0xFFE7E7EC.toInt(), 0xFF8E8E93.toInt(), 4.8f)
     }
 
     private fun drawGear(
@@ -289,27 +333,32 @@ class IosIconDrawable(
         for (i in 0 until teeth) {
             canvas.save()
             canvas.rotate(i * (360f / teeth), cx, cy)
-            rect.set(cx - outerR * 0.19f, cy - outerR * 1.06f, cx + outerR * 0.19f, cy - outerR * 0.55f)
-            canvas.drawRoundRect(rect, outerR * 0.08f, outerR * 0.08f, fill)
+            rect.set(cx - outerR * 0.17f, cy - outerR * 1.06f, cx + outerR * 0.17f, cy - outerR * 0.50f)
+            canvas.drawRoundRect(rect, outerR * 0.07f, outerR * 0.07f, fill)
             canvas.restore()
         }
-        canvas.drawCircle(cx, cy, outerR * 0.82f, fill)
+        canvas.drawCircle(cx, cy, outerR * 0.84f, fill)
         fill.color = holeColor
         canvas.drawCircle(cx, cy, holeR + outerR * 0.10f, fill)
         fill.color = color
-        canvas.drawCircle(cx, cy, holeR * 0.52f, fill)
+        canvas.drawCircle(cx, cy, holeR * 0.48f, fill)
+        fill.color = holeColor
+        canvas.drawCircle(cx, cy, holeR * 0.22f, fill)
     }
 
     private fun drawClock(canvas: Canvas) {
         bg(canvas, 0xFF2C2C2E.toInt(), 0xFF000000.toInt())
-        circle(canvas, 50f, 50f, 39f, Color.WHITE)
-        stroke.color = 0xFF1C1C1E.toInt()
-        stroke.strokeWidth = 1.7f
+        circle(canvas, 50f, 50f, 40f, Color.WHITE)
+        stroke.color = 0xFFD9D9DE.toInt()
+        stroke.strokeWidth = 1.2f
+        canvas.drawCircle(50f, 50f, 39.2f, stroke)
         for (i in 0 until 12) {
             canvas.save()
             canvas.rotate(i * 30f, 50f, 50f)
             val long = i % 3 == 0
-            canvas.drawLine(50f, 15f, 50f, if (long) 21f else 18.5f, stroke)
+            stroke.color = 0xFF1C1C1E.toInt()
+            stroke.strokeWidth = if (long) 2.1f else 1.2f
+            canvas.drawLine(50f, 14f, 50f, if (long) 20.5f else 18f, stroke)
             canvas.restore()
         }
         val cal = Calendar.getInstance()
@@ -318,13 +367,13 @@ class IosIconDrawable(
         val hour = (cal.get(Calendar.HOUR) % 12) + minute / 60f
         // hour hand
         stroke.color = 0xFF000000.toInt()
-        stroke.strokeWidth = 4.6f
+        stroke.strokeWidth = 4.9f
         canvas.save()
         canvas.rotate(hour * 30f, 50f, 50f)
         canvas.drawLine(50f, 50f, 50f, 27f, stroke)
         canvas.restore()
         // minute hand
-        stroke.strokeWidth = 3.0f
+        stroke.strokeWidth = 3.4f
         canvas.save()
         canvas.rotate(minute * 6f, 50f, 50f)
         canvas.drawLine(50f, 50f, 50f, 19f, stroke)
@@ -334,184 +383,356 @@ class IosIconDrawable(
         stroke.strokeWidth = 1.5f
         canvas.save()
         canvas.rotate(second * 6f, 50f, 50f)
-        canvas.drawLine(50f, 59f, 50f, 16f, stroke)
+        canvas.drawLine(50f, 58f, 50f, 16f, stroke)
         canvas.restore()
-        circle(canvas, 50f, 50f, 2.8f, 0xFFFF9500.toInt())
+        circle(canvas, 50f, 50f, 3.0f, 0xFFFF9500.toInt())
+        circle(canvas, 50f, 50f, 1.3f, 0xFF1C1C1E.toInt())
     }
 
     private fun drawCalculator(canvas: Canvas) {
-        bg(canvas, 0xFF2C2C2E.toInt(), 0xFF0C0C0E.toInt())
+        bg(canvas, 0xFF2E2E30.toInt(), 0xFF0A0A0C.toInt())
+        // display
+        fill.shader = null
         fill.color = 0xFF3A3A3C.toInt()
-        rect.set(14f, 12f, 86f, 26f)
-        canvas.drawRoundRect(rect, 3.5f, 3.5f, fill)
-        centeredText(canvas, "0", 78f, 19f, 10f, Color.WHITE, true)
-        val keys = arrayOf(
+        rect.set(15f, 10f, 85f, 25f)
+        canvas.drawRoundRect(rect, 4.5f, 4.5f, fill)
+        textPaint.color = Color.WHITE
+        textPaint.textSize = 9.5f
+        textPaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("0", 79f, 21f, textPaint)
+        textPaint.textAlign = Paint.Align.CENTER
+
+        val bw = 14.2f
+        val bh = 10.0f
+        val gapX = 3.2f
+        val gapY = 2.9f
+        val totalW = bw * 4 + gapX * 3
+        val startX = (100f - totalW) / 2f
+        val startY = 29.5f
+        val rows = arrayOf(
             arrayOf("AC", "±", "%", "÷"),
             arrayOf("7", "8", "9", "×"),
             arrayOf("4", "5", "6", "−"),
             arrayOf("1", "2", "3", "+")
         )
-        val bw = 14.2f
-        val bh = 11.6f
-        val gap = 4.2f
-        val startX = (100f - (bw * 4 + gap * 3)) / 2f
-        val startY = 31f
         for (r in 0 until 4) {
             for (c in 0 until 4) {
-                val l = startX + c * (bw + gap)
-                val t = startY + r * (bh + gap)
+                val l = startX + c * (bw + gapX)
+                val t = startY + r * (bh + gapY)
                 rect.set(l, t, l + bw, t + bh)
-                fill.shader = null
-                fill.color = if (c == 3) 0xFFFF9F0A.toInt() else if (r == 0) 0xFF8E8E93.toInt() else 0xFF5A5A5E.toInt()
-                canvas.drawRoundRect(rect, 4f, 4f, fill)
-                centeredText(canvas, keys[r][c], l + bw / 2f, t + bh / 2f, 6.2f, Color.WHITE, false)
+                val isOperator = c == 3
+                val isTop = r == 0
+                fill.color = when {
+                    isOperator -> 0xFFFF9F0A.toInt()
+                    isTop -> 0xFF9B9B9F.toInt()
+                    else -> 0xFF5A5A5F.toInt()
+                }
+                canvas.drawRoundRect(rect, 4.2f, 4.2f, fill)
+                centeredText(
+                    canvas, rows[r][c], l + bw / 2f, t + bh / 2f, 5.7f,
+                    if (isTop) 0xFF101012.toInt() else Color.WHITE, textPaint
+                )
             }
         }
+        // bottom row: wide 0, ., =
+        val by = startY + 4 * (bh + gapY)
+        val wideW = bw * 2 + gapX
+        fill.color = 0xFF5A5A5F.toInt()
+        rect.set(startX, by, startX + wideW, by + bh)
+        canvas.drawRoundRect(rect, 6f, 6f, fill)
+        centeredText(canvas, "0", startX + wideW / 2f, by + bh / 2f, 5.7f, Color.WHITE, textPaint)
+        val dotX = startX + 2 * (bw + gapX)
+        fill.color = 0xFF5A5A5F.toInt()
+        rect.set(dotX, by, dotX + bw, by + bh)
+        canvas.drawRoundRect(rect, 4.2f, 4.2f, fill)
+        centeredText(canvas, ".", dotX + bw / 2f, by + bh / 2f, 7f, Color.WHITE, boldPaint)
+        val eqX = startX + 3 * (bw + gapX)
+        fill.color = 0xFFFF9F0A.toInt()
+        rect.set(eqX, by, eqX + bw, by + bh)
+        canvas.drawRoundRect(rect, 4.2f, 4.2f, fill)
+        centeredText(canvas, "=", eqX + bw / 2f, by + bh / 2f, 6.5f, Color.WHITE, textPaint)
     }
 
     private fun drawCalendar(canvas: Canvas) {
-        bg(canvas, 0xFFFFFFFF.toInt(), 0xFFF4F4F7.toInt())
+        whiteBg(canvas)
         val cal = Calendar.getInstance()
         val dayName = SimpleDateFormat("EEE", Locale.US).format(Date()).uppercase(Locale.US)
-        centeredText(canvas, dayName, 50f, 27f, 17f, 0xFFFF3B30.toInt(), true)
-        centeredText(canvas, cal.get(Calendar.DAY_OF_MONTH).toString(), 50f, 63f, 46f, 0xFF1C1C1E.toInt(), false)
+        centeredText(canvas, dayName, 50f, 26f, 16.5f, 0xFFFF3B30.toInt(), boldPaint)
+        centeredText(canvas, cal.get(Calendar.DAY_OF_MONTH).toString(), 50f, 63f, 48f, 0xFF1C1C1E.toInt(), lightPaint)
     }
 
     private fun drawNotes(canvas: Canvas) {
-        bg(canvas, 0xFFFFFFFF.toInt(), 0xFFF5F2E8.toInt())
+        fill.shader = LinearGradient(
+            0f, 0f, 0f, 100f,
+            intArrayOf(0xFFFFFFFF.toInt(), 0xFFF2F0E7.toInt()),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, 100f, 100f, fill)
         fill.shader = LinearGradient(
             0f, 0f, 0f, 27f,
-            intArrayOf(0xFFFFD60A.toInt(), 0xFFFFC300.toInt()),
+            intArrayOf(0xFFFFDD33.toInt(), 0xFFFFC300.toInt()),
             floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, 100f, 27f, fill)
         fill.shader = null
-        stroke.color = 0xFFD1D1D6.toInt()
-        stroke.strokeWidth = 2f
-        for (y in intArrayOf(42, 55, 68, 81)) {
-            canvas.drawLine(16f, y.toFloat(), 84f, y.toFloat(), stroke)
+        stroke.color = 0xFFD2D2D7.toInt()
+        stroke.strokeWidth = 1.7f
+        for (y in intArrayOf(41, 55, 69, 83)) {
+            canvas.drawLine(14f, y.toFloat(), 86f, y.toFloat(), stroke)
         }
     }
 
     private fun drawFiles(canvas: Canvas) {
-        bg(canvas, 0xFFFFFFFF.toInt(), 0xFFECF2FA.toInt())
+        whiteBg(canvas)
         fill.shader = null
-        fill.color = 0xFF55B0FF.toInt()
-        rect.set(17f, 25f, 46f, 42f)
+        fill.color = 0xFF3B9BFF.toInt()
+        rect.set(17f, 22f, 48f, 42f)
         canvas.drawRoundRect(rect, 5f, 5f, fill)
         fill.shader = LinearGradient(
-            0f, 30f, 0f, 78f,
-            intArrayOf(0xFF48AAFF.toInt(), 0xFF0A6CFF.toInt()),
+            0f, 33f, 0f, 81f,
+            intArrayOf(0xFF5CB9FF.toInt(), 0xFF0A6BFF.toInt()),
             floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
         )
-        rect.set(17f, 33f, 83f, 77f)
-        canvas.drawRoundRect(rect, 8f, 8f, fill)
+        rect.set(15f, 33f, 85f, 81f)
+        canvas.drawRoundRect(rect, 9f, 9f, fill)
+        fill.shader = LinearGradient(
+            0f, 33f, 0f, 46f,
+            intArrayOf(0x40FFFFFF, 0x00FFFFFF),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
+        rect.set(15f, 33f, 85f, 46f)
+        canvas.drawRoundRect(rect, 9f, 9f, fill)
         fill.shader = null
     }
 
     private fun drawMusic(canvas: Canvas) {
-        bg(canvas, 0xFFFF6A88.toInt(), 0xFFFA2D48.toInt())
+        bg(canvas, 0xFFFF6A85.toInt(), 0xFFFA233B.toInt())
         fill.shader = null
         fill.color = Color.WHITE
-        // beam
         path.reset()
-        path.moveTo(41f, 27f)
-        path.lineTo(74f, 21f)
-        path.lineTo(74f, 31f)
-        path.lineTo(41f, 37f)
+        path.moveTo(40f, 26f)
+        path.lineTo(76f, 19.5f)
+        path.lineTo(76f, 30f)
+        path.lineTo(40f, 36.5f)
         path.close()
         canvas.drawPath(path, fill)
-        // stems
         stroke.color = Color.WHITE
         stroke.strokeWidth = 5.2f
-        canvas.drawLine(43f, 32f, 43f, 70f, stroke)
-        canvas.drawLine(71.5f, 27f, 71.5f, 64f, stroke)
-        // note heads
+        canvas.drawLine(42.6f, 32f, 42.6f, 70f, stroke)
+        canvas.drawLine(73.4f, 26f, 73.4f, 64f, stroke)
         canvas.save()
-        canvas.rotate(-20f, 35f, 72f)
-        canvas.drawOval(RectF(25f, 66f, 45f, 78f), fill)
+        canvas.rotate(-18f, 34f, 72f)
+        rect.set(24f, 66f, 44f, 78f)
+        canvas.drawOval(rect, fill)
         canvas.restore()
         canvas.save()
-        canvas.rotate(-20f, 63.5f, 66f)
-        canvas.drawOval(RectF(53.5f, 60f, 73.5f, 72f), fill)
+        canvas.rotate(-18f, 65f, 66f)
+        rect.set(55f, 60f, 75f, 72f)
+        canvas.drawOval(rect, fill)
         canvas.restore()
     }
 
     private fun drawWeather(canvas: Canvas) {
-        bg3(canvas, 0xFF63D2FF.toInt(), 0xFF2AA3F5.toInt(), 0xFF0A6CFF.toInt())
+        bg3(canvas, 0xFF79D9FF.toInt(), 0xFF2AA9FF.toInt(), 0xFF0868E8.toInt())
         fill.shader = RadialGradient(
-            65f, 35f, 28f, 0x66FFE066, 0x00FFE066, Shader.TileMode.CLAMP
+            65f, 34f, 29f, 0x66FFE066, 0x00FFE066, Shader.TileMode.CLAMP
         )
-        canvas.drawCircle(65f, 35f, 28f, fill)
+        canvas.drawCircle(65f, 34f, 29f, fill)
         fill.shader = null
-        circle(canvas, 65f, 35f, 14.5f, 0xFFFFD60A.toInt())
-        fill.color = 0xFFF7F7FA.toInt()
-        canvas.drawCircle(35f, 61f, 14f, fill)
-        canvas.drawCircle(51f, 52f, 19f, fill)
-        canvas.drawCircle(66f, 61f, 14f, fill)
-        rect.set(29f, 56f, 73f, 76f)
-        canvas.drawRoundRect(rect, 10f, 10f, fill)
+        circle(canvas, 65f, 34f, 15.5f, 0xFFFFD60A.toInt())
+        fill.shader = RadialGradient(
+            61f, 30f, 12f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(65f, 34f, 14f, fill)
+        fill.shader = null
+        // cloud shadow
+        fill.color = 0x33000000
+        canvas.drawCircle(34f, 64.5f, 13.5f, fill)
+        canvas.drawCircle(50f, 56.5f, 18.5f, fill)
+        canvas.drawCircle(66f, 64.5f, 13.5f, fill)
+        rect.set(29f, 57f, 73f, 79f)
+        canvas.drawRoundRect(rect, 11f, 11f, fill)
+        // cloud
+        fill.shader = LinearGradient(
+            0f, 40f, 0f, 80f,
+            intArrayOf(0xFFFFFFFF.toInt(), 0xFFE9F3FB.toInt()),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(34f, 62f, 13.5f, fill)
+        canvas.drawCircle(50f, 54f, 18.5f, fill)
+        canvas.drawCircle(66f, 62f, 13.5f, fill)
+        rect.set(29f, 55f, 73f, 77f)
+        canvas.drawRoundRect(rect, 11f, 11f, fill)
+        fill.shader = null
     }
 
     private fun drawContacts(canvas: Canvas) {
-        bg(canvas, 0xFFE9E9EE.toInt(), 0xFFA9A9B0.toInt())
-        // index tabs
+        bg(canvas, 0xFFE8E8ED.toInt(), 0xFFAFAFB6.toInt())
+        // book cover
+        fill.shader = LinearGradient(
+            0f, 12f, 0f, 88f,
+            intArrayOf(0xFFF7F7FA.toInt(), 0xFFD8D8DE.toInt()),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
+        rect.set(16f, 12f, 78f, 88f)
+        canvas.drawRoundRect(rect, 7f, 7f, fill)
+        fill.shader = null
+        // spine
+        fill.color = 0xFFB7B7BE.toInt()
+        rect.set(16f, 12f, 22f, 88f)
+        canvas.drawRoundRect(rect, 4f, 4f, fill)
+        fill.color = 0xFFE9E9EE.toInt()
+        rect.set(20f, 12f, 22f, 88f)
+        canvas.drawRect(rect, fill)
+        // colored index tabs
         val tabs = intArrayOf(
             0xFF0A84FF.toInt(), 0xFF34C759.toInt(), 0xFFFF9F0A.toInt(),
             0xFFFF3B30.toInt(), 0xFFAF52DE.toInt()
         )
         for (i in tabs.indices) {
             fill.color = tabs[i]
-            rect.set(80f, 20f + i * 12f, 96f, 27f + i * 12f)
+            rect.set(79f, 20f + i * 12.5f, 94f, 29.5f + i * 12.5f)
             canvas.drawRoundRect(rect, 3f, 3f, fill)
         }
-        circle(canvas, 48f, 40f, 14f, 0xFF6E6E73.toInt())
-        rect.set(26f, 58f, 70f, 96f)
-        canvas.drawRoundRect(rect, 20f, 20f, fill.also { it.color = 0xFF6E6E73.toInt() })
+        // person silhouette clipped to the address-book cover
+        canvas.save()
+        canvas.clipRect(16f, 12f, 78f, 88f)
+        fill.color = 0xFF8E8E93.toInt()
+        canvas.drawCircle(48f, 37f, 11.2f, fill)
+        rect.set(26f, 53f, 70f, 96f)
+        canvas.drawRoundRect(rect, 20f, 20f, fill)
+        canvas.restore()
+        // subtle cover outline / page edge
+        stroke.color = 0xFFB9B9C1.toInt()
+        stroke.strokeWidth = 1.2f
+        rect.set(16f, 12f, 78f, 88f)
+        canvas.drawRoundRect(rect, 7f, 7f, stroke)
+        fill.color = 0xFFE2E2E8.toInt()
+        rect.set(74f, 14f, 78f, 86f)
+        canvas.drawRect(rect, fill)
     }
 
     private fun drawStore(canvas: Canvas) {
-        bg(canvas, 0xFF2BB5FF.toInt(), 0xFF0066FF.toInt())
+        bg(canvas, 0xFF2FC6FF.toInt(), 0xFF0066FF.toInt())
+        stroke.shader = null
         stroke.color = Color.WHITE
-        stroke.strokeWidth = 6.5f
+        stroke.strokeWidth = 6.9f
         canvas.drawLine(31f, 74f, 50f, 29f, stroke)
         canvas.drawLine(50f, 29f, 69f, 74f, stroke)
-        canvas.drawLine(35f, 59f, 65f, 59f, stroke)
+        canvas.drawLine(36f, 58f, 64f, 58f, stroke)
     }
 
     private fun drawMail(canvas: Canvas) {
-        bg(canvas, 0xFF63D2FF.toInt(), 0xFF0A7CFF.toInt())
+        bg(canvas, 0xFF6BD5FF.toInt(), 0xFF0A7CFF.toInt())
+        fill.shader = LinearGradient(
+            0f, 28f, 0f, 72f,
+            intArrayOf(0xFFFFFFFF.toInt(), 0xFFE7F3FF.toInt()),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
+        rect.set(14f, 28f, 86f, 72f)
+        canvas.drawRoundRect(rect, 6.5f, 6.5f, fill)
         fill.shader = null
-        fill.color = Color.WHITE
-        rect.set(15f, 29f, 85f, 71f)
-        canvas.drawRoundRect(rect, 6f, 6f, fill)
-        stroke.color = 0xFFB9DDFB.toInt()
+        stroke.color = 0xFFB4D7FA.toInt()
         stroke.strokeWidth = 2.4f
         path.reset()
         path.moveTo(18f, 33f)
         path.lineTo(50f, 55f)
         path.lineTo(82f, 33f)
         canvas.drawPath(path, stroke)
+        fill.color = 0x225A9EDB
+        path.reset()
+        path.moveTo(18f, 69f)
+        path.lineTo(50f, 50f)
+        path.lineTo(82f, 69f)
+        path.close()
+        canvas.drawPath(path, fill)
     }
 
-    private fun drawGeneric(canvas: Canvas) {
-        fill.shader = null
-        fill.color = Color.WHITE
+    private fun drawMaps(canvas: Canvas) {
+        // map base
+        fill.shader = LinearGradient(
+            0f, 0f, 100f, 100f,
+            intArrayOf(0xFFEAF4DE.toInt(), 0xFFD6EBC8.toInt()),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
         canvas.drawRect(0f, 0f, 100f, 100f, fill)
+        // park
+        fill.shader = null
+        fill.color = 0xFFA9E2A0.toInt()
+        canvas.drawCircle(25f, 72f, 26f, fill)
+        // water
+        fill.color = 0xFF83D4FF.toInt()
+        path.reset()
+        path.moveTo(0f, 30f)
+        path.cubicTo(25f, 18f, 45f, 44f, 100f, 34f)
+        path.lineTo(100f, 44f)
+        path.cubicTo(55f, 54f, 25f, 30f, 0f, 42f)
+        path.close()
+        canvas.drawPath(path, fill)
+        // roads
+        stroke.color = 0xFFFFFFFF.toInt()
+        stroke.strokeWidth = 7f
+        canvas.drawLine(16f, 0f, 38f, 100f, stroke)
+        stroke.strokeWidth = 5.5f
+        canvas.drawLine(68f, 0f, 50f, 100f, stroke)
+        canvas.drawLine(0f, 80f, 100f, 60f, stroke)
+        // main road accent
+        stroke.color = 0xFFFFD45A.toInt()
+        stroke.strokeWidth = 2.4f
+        canvas.drawLine(16f, 0f, 38f, 100f, stroke)
+        // location pin
+        fill.shader = null
+        fill.color = 0xFFFF3B30.toInt()
+        path.reset()
+        path.addCircle(64f, 48f, 12f, Path.Direction.CW)
+        path.moveTo(55.5f, 55.5f)
+        path.lineTo(72.5f, 55.5f)
+        path.lineTo(64f, 72f)
+        path.close()
+        canvas.drawPath(path, fill)
+        circle(canvas, 64f, 48f, 4.5f, Color.WHITE)
+    }
+
+    private val fallbackPalettes = arrayOf(
+        intArrayOf(0xFF6AD8FF.toInt(), 0xFF0066FF.toInt()),
+        intArrayOf(0xFF7DF08C.toInt(), 0xFF14B83C.toInt()),
+        intArrayOf(0xFFFFB56B.toInt(), 0xFFFF6A00.toInt()),
+        intArrayOf(0xFFFF7EB0.toInt(), 0xFFE8285C.toInt()),
+        intArrayOf(0xFFC38BFF.toInt(), 0xFF6C3CE8.toInt()),
+        intArrayOf(0xFF5BE3D0.toInt(), 0xFF0A9E9A.toInt()),
+        intArrayOf(0xFFFFE066.toInt(), 0xFFF5A300.toInt()),
+        intArrayOf(0xFF9EB4FF.toInt(), 0xFF4459D8.toInt())
+    )
+
+    private fun drawGeneric(canvas: Canvas) {
         val icon = loadGeneric()
         if (icon != null) {
-            rect.set(11f, 11f, 89f, 89f)
-            path.reset()
-            path.addRoundRect(rect, 18f, 18f, Path.Direction.CW)
-            canvas.save()
-            canvas.clipPath(path)
-            icon.setBounds(11, 11, 89, 89)
+            fill.shader = null
+            fill.color = Color.WHITE
+            canvas.drawRect(0f, 0f, 100f, 100f, fill)
+            // Preserve the app icon's aspect ratio and centre-crop it into the squircle.
+            val iw = icon.intrinsicWidth
+            val ih = icon.intrinsicHeight
+            if (iw > 0 && ih > 0) {
+                val scale = maxOf(100f / iw, 100f / ih)
+                val dw = iw * scale
+                val dh = ih * scale
+                val l = (100f - dw) / 2f
+                val t = (100f - dh) / 2f
+                icon.setBounds(
+                    l.roundToInt(), t.roundToInt(),
+                    (l + dw).roundToInt(), (t + dh).roundToInt()
+                )
+            } else {
+                icon.setBounds(0, 0, 100, 100)
+            }
             icon.draw(canvas)
-            canvas.restore()
         } else {
-            bg(canvas, 0xFF4CD964.toInt(), 0xFF28A745.toInt())
+            val key = entry.label + "|" + entry.packageName
+            val palette = fallbackPalettes[Math.floorMod(key.hashCode(), fallbackPalettes.size)]
+            bg(canvas, palette[0], palette[1])
             val letter = entry.label.trim().take(1).uppercase(Locale.US).ifEmpty { "?" }
-            centeredText(canvas, letter, 50f, 50f, 48f, Color.WHITE, true)
+            centeredText(canvas, letter, 50f, 50f, 46f, Color.WHITE, boldPaint)
         }
     }
 
@@ -520,6 +741,7 @@ class IosIconDrawable(
         stroke.alpha = alpha
         textPaint.alpha = alpha
         boldPaint.alpha = alpha
+        lightPaint.alpha = alpha
         invalidateSelf()
     }
 
@@ -528,6 +750,7 @@ class IosIconDrawable(
         stroke.colorFilter = colorFilter
         textPaint.colorFilter = colorFilter
         boldPaint.colorFilter = colorFilter
+        lightPaint.colorFilter = colorFilter
         invalidateSelf()
     }
 

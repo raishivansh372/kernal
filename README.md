@@ -185,9 +185,10 @@ bash scripts/qemu-smoke-test.sh
 
 ## 📱 FableOS Phone — iOS-style ROM for Redmi 8 (`olive`)
 
-**Fable Home 2.0** is a hand-written iOS-style Android launcher (Kotlin + plain Views/XML, zero Google deps):
+**Fable Home 2.1** is a hand-written iOS-style Android launcher (Kotlin + plain Views/XML, zero Google deps):
 live iOS-style squircle icons (analog Clock, Calendar with real date, Safari compass, Photos flower...),
-iOS status bar, 4×6 home grid, glass dock, page dots, **App Library** with category pages, **Search**,
+iOS status bar, true 4×6 home grid (equal-height rows, centred icons, adaptive icon size), glass dock, page dots,
+**App Library** with 3×3 preview cards, **Search**,
 **Control Center** (glass connectivity module with circular toggles, brightness/volume pill sliders,
 dark mode, wallpaper cycler) and 4 iOS-style gradient wallpapers.
 

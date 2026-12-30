@@ -18,6 +18,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -40,7 +41,7 @@ class HomeActivity : Activity() {
 
     private lateinit var wallpaper: WallpaperView
     private lateinit var pager: HomePager
-    private lateinit var homeGrid: GridLayout
+    private lateinit var homeGrid: LinearLayout
     private lateinit var libraryGrid: GridLayout
     private lateinit var dock: LinearLayout
     private lateinit var pageDots: LinearLayout
@@ -125,7 +126,12 @@ class HomeActivity : Activity() {
         hideSystemBars()
         handler.removeCallbacks(clockTick)
         handler.post(clockTick)
-        val sticky = registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val stickyFilter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        val sticky = if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(batteryReceiver, stickyFilter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(batteryReceiver, stickyFilter)
+        }
         sticky?.let { updateBatteryFromIntent(it) }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -134,7 +140,11 @@ class HomeActivity : Activity() {
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }
-        registerReceiver(packageReceiver, filter)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(packageReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(packageReceiver, filter)
+        }
         refreshTiles()
     }
 
@@ -189,17 +199,45 @@ class HomeActivity : Activity() {
         liveIcons.clear()
         liveImages.clear()
 
-        for (entry in homeApps.take(24)) {
-            val icon = AppIconView(this).apply { bind(entry, true, 58) }
-            attachTap(icon, entry)
-            if (entry.role == "clock" || entry.role == "calendar") liveIcons.add(icon)
-            homeGrid.addView(icon, gridParams())
+        val widthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        // iOS icons are ~15.5% of screen width; clamp for small / large panels.
+        val iconDp = (widthDp * 0.156f).roundToInt().coerceIn(52, 66)
+        val dockIconDp = (widthDp * 0.164f).roundToInt().coerceIn(54, 68)
+
+        // Build a true 4×6 grid: every row gets the same height and every icon
+        // is centred in its cell, so the arrangement never clips or drifts.
+        val items = homeApps.take(HOME_ROWS * HOME_COLS)
+        for (rowIndex in 0 until HOME_ROWS) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                )
+            }
+            for (colIndex in 0 until HOME_COLS) {
+                val cellParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                val entry = items.getOrNull(rowIndex * HOME_COLS + colIndex)
+                if (entry != null) {
+                    val icon = AppIconView(this).apply {
+                        gravity = Gravity.CENTER
+                        bind(entry, true, iconDp)
+                    }
+                    attachTap(icon, entry)
+                    if (entry.role == "clock" || entry.role == "calendar") liveIcons.add(icon)
+                    row.addView(icon, cellParams)
+                } else {
+                    row.addView(View(this), cellParams)
+                }
+            }
+            homeGrid.addView(row)
         }
+
         buildLibraryCards()
         for (entry in dockApps.take(4)) {
             val icon = AppIconView(this).apply {
-                bind(entry, false, 60)
                 gravity = Gravity.CENTER
+                bind(entry, false, dockIconDp)
             }
             attachTap(icon, entry)
             if (entry.role == "clock" || entry.role == "calendar") liveIcons.add(icon)
@@ -210,31 +248,34 @@ class HomeActivity : Activity() {
 
     private fun buildLibraryCards() {
         val cats = AppsRepository.categories(apps, homeApps)
+        val previewSize = dp(31)
         for (cat in cats) {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
                 background = getDrawable(R.drawable.bg_library_card)
-                setPadding(dp(12), dp(11), dp(12), dp(10))
+                setPadding(dp(11), dp(11), dp(11), dp(10))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { openCategory(cat) }
             }
-            val preview = cat.apps.take(4)
-            // iOS App Library card preview: 3 icons on top, 1 on the next row.
-            for (row in 0 until 2) {
-                val rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                val count = if (row == 0) 3 else 1
-                for (col in 0 until count) {
-                    val idx = if (row == 0) col else 3
+            val preview = cat.apps.take(9)
+            // iOS App Library card preview: 3×3 mini icon grid.
+            for (row in 0 until 3) {
+                val rowLayout = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
+                for (col in 0 until 3) {
+                    val idx = row * 3 + col
                     val app = preview.getOrNull(idx)
                     val iv = ImageView(this)
-                    val sz = dp(36)
-                    iv.layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
+                    iv.layoutParams = LinearLayout.LayoutParams(previewSize, previewSize).apply {
                         setMargins(dp(2), dp(2), dp(2), dp(2))
                     }
                     iv.scaleType = ImageView.ScaleType.FIT_CENTER
                     if (app != null) {
-                        iv.setImageDrawable(IconFactory.drawable(this@HomeActivity, app, sz))
+                        iv.setImageDrawable(IconFactory.drawable(this@HomeActivity, app, previewSize))
                         iv.contentDescription = app.label
                         iv.setOnClickListener { launch(app, iv) }
                         if (app.role == "clock" || app.role == "calendar") liveImages.add(iv)
@@ -247,6 +288,7 @@ class HomeActivity : Activity() {
             }
             val title = TextView(this).apply {
                 text = cat.title
+                gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 textSize = 13f
                 maxLines = 1
@@ -254,7 +296,7 @@ class HomeActivity : Activity() {
                 includeFontPadding = false
                 setShadowLayer(3f, 0f, 1f, 0x99000000.toInt())
                 layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = dp(5) }
             }
@@ -275,16 +317,6 @@ class HomeActivity : Activity() {
         intent.putStringArrayListExtra("keys", ArrayList(cat.apps.map { it.key }))
         startActivity(intent)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
-    }
-
-    private fun gridParams(): GridLayout.LayoutParams {
-        val lp = GridLayout.LayoutParams()
-        lp.width = 0
-        lp.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-        lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-        lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
-        lp.setMargins(dp(3), dp(1), dp(3), dp(7))
-        return lp
     }
 
     private fun attachTap(icon: AppIconView, entry: AppEntry) {
@@ -620,5 +652,7 @@ class HomeActivity : Activity() {
 
     companion object {
         private const val REQ_CAMERA = 1001
+        private const val HOME_ROWS = 6
+        private const val HOME_COLS = 4
     }
 }

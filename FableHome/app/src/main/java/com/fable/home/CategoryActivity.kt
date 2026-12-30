@@ -31,8 +31,10 @@ class CategoryActivity : Activity() {
         val apps = keys.mapNotNull { key -> all.firstOrNull { it.key == key } }
             .ifEmpty { all.filter { it.key in keySet } }
 
+        val widthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val iconDp = (widthDp * 0.156f).toInt().coerceIn(52, 66)
         for (entry in apps) {
-            val icon = AppIconView(this).apply { bind(entry, true, 58) }
+            val icon = AppIconView(this).apply { bind(entry, true, iconDp) }
             icon.setOnClickListener { v -> launch(entry, v) }
             val lp = GridLayout.LayoutParams()
             lp.width = 0

@@ -27,9 +27,12 @@ data class AppCategory(
 )
 
 object AppsRepository {
-    private val curatedOrder = listOf(
-        "phone", "sms", "browser", "camera", "gallery", "music", "calendar", "notes",
-        "files", "calculator", "clock", "weather", "settings", "contacts", "store", "email"
+    // iOS-like home screen order (dock apps are intentionally NOT repeated on the home grid).
+    private val homeRoles = listOf(
+        "calendar", "gallery", "camera", "clock",
+        "email", "notes", "store", "weather",
+        "maps", "calculator", "files", "contacts",
+        "settings"
     )
     // iOS default dock: Phone, Safari, Messages, Music
     private val dockRoles = listOf("phone", "browser", "sms", "music")
@@ -37,7 +40,23 @@ object AppsRepository {
     private val communicationRoles = setOf("phone", "sms", "email", "contacts")
     private val creativityRoles = setOf("camera", "gallery", "music", "notes")
     private val utilityRoles = setOf(
-        "clock", "calculator", "calendar", "files", "settings", "weather", "store", "browser"
+        "clock", "calculator", "calendar", "files", "settings", "weather", "store", "browser", "maps"
+    )
+
+    // System plumbing / stock launchers / setup apps that should never clutter a launcher.
+    private val hiddenPackageHints = listOf(
+        "launcher", "trebuchet", "quickstep", "setupwizard", "provision",
+        "wallpaper", "printspooler", "htmlviewer", "cellbroadcast", "emergency",
+        "traceur", "inputmethod", "keychain", "sharedstoragebackup", "musicfx",
+        "captiveportal", "simtoolkit", "com.android.stk", "com.android.shell"
+    )
+
+    // Extra apps that may live in App Library but are better kept off the iOS-looking home grid.
+    private val nonHomeExtraHints = listOf(
+        "soundrecorder", "fmradio", "fm.radio", "googlequicksearchbox",
+        "apps.wellbeing", "apps.tachyon", "apps.videos", "apps.movies",
+        "apps.youtube.music", "apps.docs", "apps.drive", "apps.keep",
+        "apps.tasks", "apps.podcasts", "apps.magazines", "apps.books"
     )
 
     fun load(context: Context): List<AppEntry> {
@@ -54,6 +73,7 @@ object AppsRepository {
             val key = "$pkg/$act"
             if (!seen.add(key)) continue
             val label = runCatching { ri.loadLabel(pm).toString() }.getOrNull().orEmpty().ifBlank { pkg }
+            if (isHidden(pkg, label)) continue
             val launch = Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
                 .setClassName(pkg, act)
@@ -64,23 +84,20 @@ object AppsRepository {
         return sortLibrary(entries)
     }
 
-    /** Curated iOS-style home screen grid (up to 24 icons = 4x6). */
-    fun homeApps(context: Context, apps: List<AppEntry>): List<AppEntry> {
-        val result = ArrayList<AppEntry>()
-        val used = HashSet<String>()
-        for (role in curatedOrder) {
-            val app = apps.firstOrNull { it.role == role && used.add(it.key) }
-            if (app != null) result.add(app)
-        }
-        for (app in apps) {
-            if (result.size >= 24) break
-            if (used.add(app.key)) result.add(app)
-        }
-        return result.take(24)
+    private fun isHidden(pkg: String, label: String): Boolean {
+        val p = pkg.lowercase(Locale.ROOT)
+        val l = label.lowercase(Locale.ROOT)
+        return hiddenPackageHints.any { it in p } || l == "sim toolkit" || l == "sim card"
     }
 
-    /** Four dock icons: Phone, Safari, Messages, Music (filled if missing). */
-    fun dockApps(context: Context, apps: List<AppEntry>): List<AppEntry> {
+    private fun isHomeExtra(app: AppEntry): Boolean {
+        val p = app.packageName.lowercase(Locale.ROOT)
+        val l = app.label.lowercase(Locale.ROOT)
+        return nonHomeExtraHints.none { it in p } &&
+            l != "recorder" && l != "fm radio" && l != "sim toolkit"
+    }
+
+    private fun pickDockApps(apps: List<AppEntry>): List<AppEntry> {
         val result = ArrayList<AppEntry>()
         val used = HashSet<String>()
         for (role in dockRoles) {
@@ -88,12 +105,36 @@ object AppsRepository {
             if (app != null) result.add(app)
         }
         if (result.size < 4) {
-            for (app in homeApps(context, apps)) {
+            for (app in apps) {
                 if (result.size >= 4) break
-                if (used.add(app.key)) result.add(app)
+                if (used.add(app.key) && isHomeExtra(app)) result.add(app)
             }
         }
         return result.take(4)
+    }
+
+    /** Four dock icons: Phone, Safari, Messages, Music (filled if any role is missing). */
+    fun dockApps(context: Context, apps: List<AppEntry>): List<AppEntry> {
+        return pickDockApps(apps)
+    }
+
+    /** Curated iOS-style home screen grid (up to 24 icons = 4x6). */
+    fun homeApps(context: Context, apps: List<AppEntry>): List<AppEntry> {
+        val dockKeys = pickDockApps(apps).map { it.key }.toSet()
+        val result = ArrayList<AppEntry>()
+        val used = HashSet<String>(dockKeys)
+        for (role in homeRoles) {
+            val app = apps.firstOrNull { it.role == role && used.add(it.key) }
+            if (app != null) result.add(app)
+        }
+        for (app in apps) {
+            if (result.size >= 24) break
+            if (used.contains(app.key)) continue
+            if (!isHomeExtra(app)) continue
+            used.add(app.key)
+            result.add(app)
+        }
+        return result.take(24)
     }
 
     /** iOS App Library style grouped cards. Every installed app appears in one group. */
@@ -136,6 +177,7 @@ object AppsRepository {
         resolveIntent("camera", Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
         resolveIntent("clock", Intent(AlarmClock.ACTION_SHOW_ALARMS))
         resolveIntent("settings", Intent(Settings.ACTION_SETTINGS))
+        resolveIntent("maps", Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=fable")))
         resolveIntent(
             "gallery",
             Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://media/external/images/media/1"), "image/*")
@@ -166,9 +208,31 @@ object AppsRepository {
     private fun guessRole(pkg: String, label: String): String {
         val p = pkg.lowercase(Locale.ROOT)
         val l = label.lowercase(Locale.ROOT)
+
+        // Exact-ish package matches for common AOSP / LineageOS / Google apps.
+        when {
+            p == "com.android.dialer" || p == "com.google.android.dialer" || p.endsWith(".dialer") -> return "phone"
+            p == "com.android.messaging" || p == "com.google.android.apps.messaging" -> return "sms"
+            p == "org.lineageos.jelly" || p == "com.android.browser" || p == "com.android.chrome" ||
+                p == "com.google.android.apps.chrome" || p == "com.chrome.beta" -> return "browser"
+            p == "com.android.camera2" || p == "org.lineageos.snap" || p.startsWith("com.android.camera") -> return "camera"
+            p == "com.android.gallery3d" || p == "com.google.android.apps.photos" || p.endsWith(".gallery") -> return "gallery"
+            p == "com.android.deskclock" || p == "com.google.android.deskclock" || p == "com.android.clock" -> return "clock"
+            p == "com.android.calendar" || p == "com.google.android.calendar" -> return "calendar"
+            p == "com.android.contacts" || p == "com.google.android.contacts" -> return "contacts"
+            p == "com.android.calculator2" || p == "com.google.android.calculator" -> return "calculator"
+            p == "com.android.documentsui" || p == "com.google.android.apps.nbu.files" || p == "com.android.files" -> return "files"
+            p == "com.android.settings" -> return "settings"
+            p == "com.android.notes" || p == "com.google.android.keep" -> return "notes"
+            p == "org.lineageos.eleven" || p == "com.android.music" || p == "com.retro.musicplayer" -> return "music"
+            p == "com.android.email" || p == "com.google.android.gm" -> return "email"
+            p == "com.google.android.apps.maps" || p == "com.android.maps" -> return "maps"
+            p == "com.android.vending" || p == "org.fdroid.fdroid" || p == "com.aurora.store" -> return "store"
+        }
+
         fun has(vararg needles: String): Boolean = needles.any { it in p || it in l }
         return when {
-            has("dialer", "phone") && !has("headphone") -> "phone"
+            has("dialer", "phone") && !has("headphone", "earphone") -> "phone"
             has("messag", "mms", "sms") -> "sms"
             has("chrome", "browser", "firefox", "opera", "safari", "jelly") -> "browser"
             has("camera", "snap") -> "camera"
@@ -178,11 +242,12 @@ object AppsRepository {
             has("calc") -> "calculator"
             has("calendar") -> "calendar"
             has("note") -> "notes"
-            has("file", "documentsui", "document") -> "files"
+            has("file", "documentsui", "document") && !has("profile") -> "files"
             has("music", "audio", "phonograph", "eleven", "retro") -> "music"
             has("weather") -> "weather"
             has("contact") -> "contacts"
             has("vending", "fdroid", "aurora", "play store", "market", "store") -> "store"
+            has("maps", "map") && !has("wallpaper", "bitmap") -> "maps"
             has("mail", "gmail", "email") -> "email"
             else -> "generic"
         }
