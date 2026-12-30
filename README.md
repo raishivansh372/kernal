@@ -185,21 +185,26 @@ bash scripts/qemu-smoke-test.sh
 
 ## 📱 FableOS Phone — iOS-style ROM for Redmi 8 (`olive`)
 
-**Fable Home** is a hand-written iOS-style Android launcher (Kotlin + plain Views, zero Google deps):
-home grid, dock, page dots, **App Library**, **Search**, **Control Center** (Wi-Fi / Bluetooth /
-Airplane / Flashlight, brightness + volume sliders, dark mode + 4 wallpapers) and custom vector icons.
+**Fable Home 2.0** is a hand-written iOS-style Android launcher (Kotlin + plain Views/XML, zero Google deps):
+live iOS-style squircle icons (analog Clock, Calendar with real date, Safari compass, Photos flower...),
+iOS status bar, 4×6 home grid, glass dock, page dots, **App Library** with category pages, **Search**,
+**Control Center** (glass connectivity module with circular toggles, brightness/volume pill sliders,
+dark mode, wallpaper cycler) and 4 iOS-style gradient wallpapers.
 
-Ready-to-flash files are published on the **`fableos-phone-v1.0`** release:
+Ready-to-flash files are published on the **`fableos-phone-v2.0`** release:
 
 | File | Purpose |
 |---|---|
+| `FableOS-Phone-2.0-arm64-bgS-GApps.img.xz` | Complete Android 11 GSI ROM (LineageOS 18.1 + GApps + PHH Superuser) with Fable Home baked in + Fable boot animation |
+| `FableOS-Phone-2.0-arm64-bvS-Vanilla.img.xz` | Same GSI ROM without Google apps (vanilla / microG) |
 | `FableHome.apk` | Install directly on MIUI/any Android 8+ to preview the iOS look (no unlock needed) |
-| `fableos-overlay.zip` | TWRP/OrangeFox overlay: preinstalls Fable Home as system priv-app, disables stock launcher, installs Fable boot animation |
+| `fableos-overlay.zip` | TWRP/OrangeFox overlay for an existing LineageOS 18.1 GSI |
 | `bootanimation.zip` | FableOS 720×1520 30fps boot splash |
 | `vbmeta.img` | Verification-disabled vbmeta for `olive` |
-| `SHA256SUMS` | Checksums |
+| `SHA256SUMS`, `GSI-SHA256SUMS` | Checksums |
 
-- **Base ROM:** LineageOS 18.1 arm64 GSI (Android 11) — `arm64_bgS` (GApps included) or `arm64_bvS` (vanilla, for microG).
+- **Base ROM:** LineageOS 18.1 arm64 GSI (Android 11) — `arm64_bgS` (GApps) / `arm64_bvS` (vanilla).
+- **Test in an Android VM / "andvm":** extract the `.img.xz` → raw `system.img` (~2.37 GB), then use it as the VM's system image (see [`fable-rom/README.md`](fable-rom/README.md)).
 - **Full step-by-step guide:** [`fable-rom/README.md`](fable-rom/README.md)
 - ⚠️ Flashing the ROM needs an **unlocked Redmi 8 bootloader** (Mi Unlock wipes data). Until then, use `FableHome.apk`.
 
@@ -213,6 +218,7 @@ Ready-to-flash files are published on the **`fableos-phone-v1.0`** release:
 - [ ] **v1.2** — Custom kernel logo + early boot animation in kernel
 - [ ] **Fable Linux for Redmi 8 (`olive`)** — mainline 7.x with `lk2nd` (needs unlocked bootloader)
 - [x] **FableOS Phone v1.0** — iOS-style Fable Home launcher + LineageOS 18.1 GSI overlay (`fableos-phone-v1.0`)
+- [x] **FableOS Phone 2.0** — iOS-style redesign (App Library 2.0, Control Center 2.0, live icons) + prebuilt flashable GSI ROMs GApps/Vanilla (`fableos-phone-v2.0`)
 - [ ] **Fable-Android** — 4.9/4.19 downstream kernel for Android ROM/GSI (separate build)
 
 > ⚠️ **Phone flashing note:** mainline Linux 7.x boots Linux userspaces (Ubuntu/Alpine/postmarketOS), not Android/MIUI. The Redmi 8 `olive` port needs an unlocked bootloader and is planned separately.

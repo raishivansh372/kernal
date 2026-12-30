@@ -283,7 +283,7 @@ class HomeActivity : Activity() {
         lp.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
         lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
-        lp.setMargins(dp(3), dp(2), dp(3), dp(9))
+        lp.setMargins(dp(3), dp(1), dp(3), dp(7))
         return lp
     }
 
