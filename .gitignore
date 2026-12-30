@@ -4,6 +4,9 @@ Fable/build/
 Fable/app/build/
 Fable/app/release/
 Fable/app/debug/
+FableHome/.gradle/
+FableHome/build/
+FableHome/app/build/
 *.apk
 *.aab
 *.keystore

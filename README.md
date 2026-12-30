@@ -183,6 +183,28 @@ bash scripts/qemu-smoke-test.sh
 
 ---
 
+## 📱 FableOS Phone — iOS-style ROM for Redmi 8 (`olive`)
+
+**Fable Home** is a hand-written iOS-style Android launcher (Kotlin + plain Views, zero Google deps):
+home grid, dock, page dots, **App Library**, **Search**, **Control Center** (Wi-Fi / Bluetooth /
+Airplane / Flashlight, brightness + volume sliders, dark mode + 4 wallpapers) and custom vector icons.
+
+Ready-to-flash files are published on the **`fableos-phone-v1.0`** release:
+
+| File | Purpose |
+|---|---|
+| `FableHome.apk` | Install directly on MIUI/any Android 8+ to preview the iOS look (no unlock needed) |
+| `fableos-overlay.zip` | TWRP/OrangeFox overlay: preinstalls Fable Home as system priv-app, disables stock launcher, installs Fable boot animation |
+| `bootanimation.zip` | FableOS 720×1520 30fps boot splash |
+| `vbmeta.img` | Verification-disabled vbmeta for `olive` |
+| `SHA256SUMS` | Checksums |
+
+- **Base ROM:** LineageOS 18.1 arm64 GSI (Android 11) — `arm64_bgS` (GApps included) or `arm64_bvS` (vanilla, for microG).
+- **Full step-by-step guide:** [`fable-rom/README.md`](fable-rom/README.md)
+- ⚠️ Flashing the ROM needs an **unlocked Redmi 8 bootloader** (Mi Unlock wipes data). Until then, use `FableHome.apk`.
+
+---
+
 ## 🗺️ Roadmap
 
 - [x] **v1.0** — Linux 7.3 LTS · QEMU arm64 · splash animation · root + Safety Guard · CI release
@@ -190,6 +212,7 @@ bash scripts/qemu-smoke-test.sh
 - [ ] **v1.1** — More Fable tuning (scheduler latency, zram auto-setup, boot splash variations)
 - [ ] **v1.2** — Custom kernel logo + early boot animation in kernel
 - [ ] **Fable Linux for Redmi 8 (`olive`)** — mainline 7.x with `lk2nd` (needs unlocked bootloader)
+- [x] **FableOS Phone v1.0** — iOS-style Fable Home launcher + LineageOS 18.1 GSI overlay (`fableos-phone-v1.0`)
 - [ ] **Fable-Android** — 4.9/4.19 downstream kernel for Android ROM/GSI (separate build)
 
 > ⚠️ **Phone flashing note:** mainline Linux 7.x boots Linux userspaces (Ubuntu/Alpine/postmarketOS), not Android/MIUI. The Redmi 8 `olive` port needs an unlocked bootloader and is planned separately.

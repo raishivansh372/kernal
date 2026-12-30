@@ -1,0 +1,129 @@
+name: FableOS Phone (iOS launcher + GSI ROM overlay)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'FableHome/**'
+      - 'fable-rom/**'
+      - '.github/workflows/fable-rom.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  build:
+    name: Build FableHome APK + overlay zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
+
+      - name: Build FableHome APK
+        run: |
+          mkdir -p out
+          set -o pipefail
+          if ! gradle -p FableHome --no-daemon assembleRelease 2>&1 | tee out/gradle.log; then
+            bash fable-rom/scripts/report_failure.sh out/gradle.log "FableHome Gradle build"
+            exit 1
+          fi
+          cp FableHome/app/build/outputs/apk/release/app-release.apk out/FableHome.apk
+          ls -lh out/FableHome.apk
+
+      - name: Package boot animation, vbmeta and overlay zip
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          {
+            echo "[fable-rom] generating bootanimation.zip"
+            python3 fable-rom/scripts/make-bootanimation.py out/bootanimation.zip
+            echo "[fable-rom] downloading avbtool"
+            curl -fsSL -o out/avbtool.py https://raw.githubusercontent.com/LineageOS/android_external_avb/lineage-20.0/avbtool.py
+            echo "[fable-rom] generating disabled-verity vbmeta.img"
+            python3 out/avbtool.py make_vbmeta_image --flags 2 --padding_size 4096 --output out/vbmeta.img
+            echo "[fable-rom] building fableos-overlay.zip"
+            bash fable-rom/scripts/build-overlay.sh out/FableHome.apk out/bootanimation.zip out/fableos-overlay.zip
+            (cd out && sha256sum FableHome.apk fableos-overlay.zip bootanimation.zip vbmeta.img > SHA256SUMS)
+            ls -lh out
+          } > out/package.log 2>&1 || {
+            bash fable-rom/scripts/report_failure.sh out/package.log "ROM packaging"
+            cat out/package.log
+            exit 1
+          }
+          cat out/package.log
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fableos-phone
+          path: |
+            out/FableHome.apk
+            out/fableos-overlay.zip
+            out/bootanimation.zip
+            out/vbmeta.img
+            out/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Publish FableOS Phone release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fableos-phone-v1.0
+          name: FableOS Phone v1.0 — iOS-style launcher + GSI ROM overlay (Redmi 8 olive)
+          body: |
+            ## FableOS Phone v1.0 (Redmi 8 `olive`, arm64)
+
+            - `FableHome.apk` — iOS-style launcher: home grid, dock, App Library, Search,
+              Control Center (Wi-Fi/Bluetooth/Airplane/Flashlight, brightness & volume sliders,
+              dark mode + 4 wallpapers). Works on stock MIUI or any Android 8+ ROM, and is
+              microG/GApps friendly (no Google dependencies).
+            - `fableos-overlay.zip` — TWRP/OrangeFox flashable overlay that preinstalls Fable Home
+              as a system priv-app, disables the stock launcher, and installs the Fable boot animation.
+            - `bootanimation.zip` — FableOS boot splash (720×1520, 30fps).
+            - `vbmeta.img` — empty vbmeta with verification disabled for Redmi 8.
+            - `SHA256SUMS` — checksums.
+
+            ### ROM base (GSI, Android 11, arm64 A/B)
+            - With Google apps: `lineage-18.1-20240121-UNOFFICIAL-arm64_bgS.img.xz` (AndyYan GSI)
+            - Vanilla (for microG / no Google): `lineage-18.1-20240121-UNOFFICIAL-arm64_bvS.img.xz`
+            - Source: https://sourceforge.net/projects/andyyan-gsi/files/lineage-18.x/
+
+            ### Flash outline (bootloader must be unlocked — this wipes data)
+            1. Back up everything. Charge >60%.
+            2. `fastboot flash recovery twrp.img` (TWRP for `olive`), `fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img`
+            3. TWRP → Wipe → Format Data → Advanced Wipe (System, Data, Cache, Dalvik)
+            4. TWRP → Install → Install Image → select `system.img` (extracted GSI) → System
+            5. TWRP → Install → `fableos-overlay.zip`
+            6. Reboot system. First boot takes 5–10 minutes.
+
+            Full guide: `fable-rom/README.md` in the repo.
+          files: |
+            out/FableHome.apk
+            out/fableos-overlay.zip
+            out/bootanimation.zip
+            out/vbmeta.img
+            out/SHA256SUMS
+          overwrite_files: true
+          fail_on_unmatched_files: true
