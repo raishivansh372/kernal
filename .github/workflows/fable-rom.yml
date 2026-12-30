@@ -78,62 +78,16 @@ jobs:
 
       - name: Build FableOS GSI ROMs (GApps + Vanilla)
         run: |
-          set -euo pipefail
           mkdir -p gsi out
-
-          fetch_base() {
-            local file="$1" dest="$2"
-            local urls=(
-              "https://downloads.sourceforge.net/project/andyyan-gsi/lineage-18.x/${file}?viasf=1"
-              "https://netix.dl.sourceforge.net/project/andyyan-gsi/lineage-18.x/${file}?viasf=1"
-              "https://altushost-swe.dl.sourceforge.net/project/andyyan-gsi/lineage-18.x/${file}?viasf=1"
-              "https://yer.dl.sourceforge.net/project/andyyan-gsi/lineage-18.x/${file}?viasf=1"
-              "https://deac-fra.dl.sourceforge.net/project/andyyan-gsi/lineage-18.x/${file}?viasf=1"
-              "https://zenlayer.dl.sourceforge.net/project/andyyan-gsi/lineage-18.x/${file}?viasf=1"
-            )
-            local u magic sz
-            for u in "${urls[@]}"; do
-              echo "[gsi] downloading $file from $u"
-              if curl -fL --retry 3 --retry-delay 5 --connect-timeout 25 -o "$dest" "$u"; then
-                sz=$(stat -c%s "$dest" 2>/dev/null || echo 0)
-                magic=$(head -c 6 "$dest" 2>/dev/null | od -An -tx1 | tr -d ' \n')
-                echo "[gsi] downloaded size=$sz magic=$magic"
-                if [ "$sz" -gt 100000000 ] && [ "$magic" = "fd377a585a00" ]; then
-                  return 0
-                fi
-              fi
-              rm -f "$dest"
-            done
-            echo "[gsi] all mirrors failed for $file" >&2
-            return 1
-          }
-
-          run_gsi() {
-            set -euo pipefail
-            df -h /
-            fetch_base "lineage-18.1-20240121-UNOFFICIAL-arm64_bgS.img.xz" gsi/base-bgS.img.xz
-            bash fable-rom/scripts/build-gsi.sh \
-              gsi/base-bgS.img.xz out/FableHome.apk out/bootanimation.zip \
-              gsi/FableOS-Phone-2.0-arm64-bgS-GApps.img.xz "GApps"
-            rm -f gsi/base-bgS.img.xz
-
-            fetch_base "lineage-18.1-20240121-UNOFFICIAL-arm64_bvS.img.xz" gsi/base-bvS.img.xz
-            bash fable-rom/scripts/build-gsi.sh \
-              gsi/base-bvS.img.xz out/FableHome.apk out/bootanimation.zip \
-              gsi/FableOS-Phone-2.0-arm64-bvS-Vanilla.img.xz "Vanilla"
-            rm -f gsi/base-bvS.img.xz
-
-            (cd gsi && sha256sum FableOS-Phone-2.0-arm64-*.img.xz > GSI-SHA256SUMS)
-            ls -lh gsi
-            df -h /
-          }
-
-          if ! run_gsi > out/gsi.log 2>&1; then
-            bash fable-rom/scripts/report_failure.sh out/gsi.log "FableOS GSI build"
-            tail -n 150 out/gsi.log
+          set +e
+          bash fable-rom/scripts/build-gsi-all.sh gsi out > out/gsi.log 2>&1
+          rc=$?
+          set -e
+          cat out/gsi.log
+          if [ "$rc" -ne 0 ]; then
+            bash fable-rom/scripts/report_failure.sh out/gsi.log "FableOS GSI build" || true
             exit 1
           fi
-          cat out/gsi.log
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
@@ -201,7 +155,14 @@ jobs:
             set -e
             FILES="out/FableHome.apk out/fableos-overlay.zip out/bootanimation.zip out/vbmeta.img out/SHA256SUMS gsi/FableOS-Phone-2.0-arm64-bgS-GApps.img.xz gsi/FableOS-Phone-2.0-arm64-bvS-Vanilla.img.xz gsi/GSI-SHA256SUMS"
             for f in $FILES; do
-              [ -s "$f" ] || { echo "[release] missing file: $f"; exit 1; }
+              if [ ! -s "$f" ]; then
+                echo "[release] missing file: $f"
+                echo "===== gsi dir ====="
+                ls -la gsi || true
+                echo "===== out/gsi.log (tail) ====="
+                tail -n 120 out/gsi.log 2>/dev/null || true
+                exit 1
+              fi
               ls -lh "$f"
             done
             if gh release view fableos-phone-v2.0 >/dev/null 2>&1; then
