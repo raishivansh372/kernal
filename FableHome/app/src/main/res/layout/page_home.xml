@@ -10,9 +10,9 @@
         android:layout_gravity="top"
         android:alignmentMode="alignMargins"
         android:columnCount="4"
-        android:paddingStart="12dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="12dp"
-        android:rowCount="5"
+        android:paddingStart="10dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="10dp"
+        android:rowCount="6"
         android:useDefaultMargins="false" />
 </FrameLayout>

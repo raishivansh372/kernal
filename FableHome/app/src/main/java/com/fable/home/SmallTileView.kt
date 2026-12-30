@@ -21,13 +21,19 @@ class SmallTileView @JvmOverloads constructor(
     private var activeColor = 0xFF0A84FF.toInt()
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = context.dpF(1f)
+        color = 0x38FFFFFF
+    }
     private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textSize = context.dpF(12f)
-        isFakeBoldText = true
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        setShadowLayer(3f, 0f, 1f, 0x99000000.toInt())
     }
     private val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(190, 255, 255, 255)
+        color = Color.argb(200, 255, 255, 255)
         textSize = context.dpF(10f)
     }
     private val rect = RectF()
@@ -46,22 +52,24 @@ class SmallTileView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        rect.set(0f, 0f, w, h)
+        rect.set(context.dpF(1f), context.dpF(1f), w - context.dpF(1f), h - context.dpF(1f))
         bgPaint.color = if (active) activeColor else 0x33FFFFFF
-        val r = context.dpF(18f)
+        val r = context.dpF(24f)
         canvas.drawRoundRect(rect, r, r, bgPaint)
+        canvas.drawRoundRect(rect, r, r, borderPaint)
 
-        val pad = context.dpF(11f)
+        val left = context.dpF(12f)
+        val top = context.dpF(10f)
         iconDrawable?.let { d ->
-            val size = context.dp(20)
+            val size = context.dp(19)
             d.setTint(Color.WHITE)
-            d.setBounds(pad.toInt(), pad.toInt(), pad.toInt() + size, pad.toInt() + size)
+            d.setBounds(left.toInt(), top.toInt(), left.toInt() + size, top.toInt() + size)
             d.draw(canvas)
         }
 
-        canvas.drawText(title, pad, h - context.dpF(24f), titlePaint)
+        canvas.drawText(title, left, h - context.dpF(25f), titlePaint)
         if (subtitle.isNotEmpty()) {
-            canvas.drawText(subtitle, pad, h - context.dpF(9f), subtitlePaint)
+            canvas.drawText(subtitle, left, h - context.dpF(10f), subtitlePaint)
         }
     }
 }

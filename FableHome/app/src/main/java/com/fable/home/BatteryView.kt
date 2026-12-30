@@ -8,7 +8,7 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 
-/** Tiny iOS-style battery outline + fill. */
+/** iOS-style battery outline with fill inside. */
 class BatteryView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
@@ -19,11 +19,12 @@ class BatteryView @JvmOverloads constructor(
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
-        strokeWidth = context.dpF(1.2f)
+        strokeWidth = context.dpF(1.3f)
     }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val body = RectF()
     private val nub = RectF()
+    private val inner = RectF()
 
     fun setLevel(percent: Int, isCharging: Boolean = false) {
         level = percent.coerceIn(0, 100)
@@ -36,26 +37,24 @@ class BatteryView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         val pad = stroke.strokeWidth / 2f
-        val nubW = w * 0.07f
+        val nubW = w * 0.075f
         val bodyRight = w - nubW - pad
         body.set(pad, pad, bodyRight, h - pad)
-        val r = h * 0.28f
-        stroke.color = Color.argb(220, 255, 255, 255)
+        val r = h * 0.30f
+        stroke.color = Color.argb(170, 255, 255, 255)
         canvas.drawRoundRect(body, r, r, stroke)
 
-        nub.set(bodyRight + stroke.strokeWidth * 0.4f, h * 0.33f, w - pad, h * 0.67f)
-        fill.color = Color.argb(220, 255, 255, 255)
-        canvas.drawRoundRect(nub, nub.height() * 0.4f, nub.height() * 0.4f, fill)
+        nub.set(bodyRight + stroke.strokeWidth * 0.35f, h * 0.32f, w - pad, h * 0.68f)
+        fill.color = Color.argb(170, 255, 255, 255)
+        canvas.drawRoundRect(nub, nub.height() * 0.45f, nub.height() * 0.45f, fill)
 
-        val innerPad = stroke.strokeWidth * 1.8f
+        val innerPad = stroke.strokeWidth * 1.6f
         val maxFill = body.width() - innerPad * 2f
         val fillW = maxFill * (level / 100f)
         if (fillW > 0f) {
-            val left = body.left + innerPad
-            val top = body.top + innerPad
-            val bottom = body.bottom - innerPad
+            inner.set(body.left + innerPad, body.top + innerPad, body.left + innerPad + fillW, body.bottom - innerPad)
             fill.color = if (charging) Color.rgb(52, 199, 89) else Color.WHITE
-            canvas.drawRoundRect(RectF(left, top, left + fillW, bottom), r * 0.5f, r * 0.5f, fill)
+            canvas.drawRoundRect(inner, r * 0.55f, r * 0.55f, fill)
         }
     }
 }

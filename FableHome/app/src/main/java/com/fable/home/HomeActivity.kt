@@ -22,10 +22,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -43,7 +45,6 @@ class HomeActivity : Activity() {
     private lateinit var dock: LinearLayout
     private lateinit var pageDots: LinearLayout
     private lateinit var clock: TextView
-    private lateinit var batteryPct: TextView
     private lateinit var batteryView: BatteryView
     private lateinit var controlCenter: ControlCenterView
     private lateinit var ccGesture: View
@@ -51,6 +52,9 @@ class HomeActivity : Activity() {
     private var apps: List<AppEntry> = emptyList()
     private var homeApps: List<AppEntry> = emptyList()
     private var dockApps: List<AppEntry> = emptyList()
+
+    private val liveIcons = ArrayList<AppIconView>()
+    private val liveImages = ArrayList<ImageView>()
 
     private var flashOn = false
     private var pendingFlashToggle = false
@@ -63,6 +67,7 @@ class HomeActivity : Activity() {
     private val clockTick = object : Runnable {
         override fun run() {
             updateClock()
+            refreshLiveIcons()
             handler.postDelayed(this, 15_000L)
         }
     }
@@ -91,21 +96,18 @@ class HomeActivity : Activity() {
         dock = findViewById(R.id.dock)
         pageDots = findViewById(R.id.page_dots)
         clock = findViewById(R.id.clock)
-        batteryPct = findViewById(R.id.battery_pct)
         batteryView = findViewById(R.id.battery_view)
         controlCenter = findViewById(R.id.control_center)
         ccGesture = findViewById(R.id.cc_gesture)
 
         val searchPill = findViewById<TextView>(R.id.search_pill)
-        searchPill.setOnClickListener {
-            startActivity(Intent(this, SearchActivity::class.java))
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
-        }
+        searchPill.setOnClickListener { openSearch() }
 
         val homePage = layoutInflater.inflate(R.layout.page_home, pager, false)
         homeGrid = homePage.findViewById(R.id.home_grid)
         val libraryPage = layoutInflater.inflate(R.layout.page_library, pager, false)
         libraryGrid = libraryPage.findViewById(R.id.library_grid)
+        libraryPage.findViewById<View>(R.id.library_search_pill).setOnClickListener { openSearch() }
         pager.addPage(homePage)
         pager.addPage(libraryPage)
         pager.onPageChanged = { updateDots(it) }
@@ -169,6 +171,11 @@ class HomeActivity : Activity() {
         // Launcher: do not exit on back.
     }
 
+    private fun openSearch() {
+        startActivity(Intent(this, SearchActivity::class.java))
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+    }
+
     // ---------- Apps ----------
 
     private fun populate() {
@@ -179,26 +186,95 @@ class HomeActivity : Activity() {
         homeGrid.removeAllViews()
         libraryGrid.removeAllViews()
         dock.removeAllViews()
+        liveIcons.clear()
+        liveImages.clear()
 
-        for (entry in homeApps.take(20)) {
-            val icon = AppIconView(this).apply { bind(entry, true, 56) }
+        for (entry in homeApps.take(24)) {
+            val icon = AppIconView(this).apply { bind(entry, true, 58) }
             attachTap(icon, entry)
+            if (entry.role == "clock" || entry.role == "calendar") liveIcons.add(icon)
             homeGrid.addView(icon, gridParams())
         }
-        for (entry in apps) {
-            val icon = AppIconView(this).apply { bind(entry, true, 52) }
-            attachTap(icon, entry)
-            libraryGrid.addView(icon, gridParams())
-        }
+        buildLibraryCards()
         for (entry in dockApps.take(4)) {
             val icon = AppIconView(this).apply {
-                bind(entry, false, 54)
+                bind(entry, false, 60)
                 gravity = Gravity.CENTER
             }
             attachTap(icon, entry)
+            if (entry.role == "clock" || entry.role == "calendar") liveIcons.add(icon)
             val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
             dock.addView(icon, lp)
         }
+    }
+
+    private fun buildLibraryCards() {
+        val cats = AppsRepository.categories(apps, homeApps)
+        for (cat in cats) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = getDrawable(R.drawable.bg_library_card)
+                setPadding(dp(12), dp(11), dp(12), dp(10))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { openCategory(cat) }
+            }
+            val preview = cat.apps.take(4)
+            // iOS App Library card preview: 3 icons on top, 1 on the next row.
+            for (row in 0 until 2) {
+                val rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val count = if (row == 0) 3 else 1
+                for (col in 0 until count) {
+                    val idx = if (row == 0) col else 3
+                    val app = preview.getOrNull(idx)
+                    val iv = ImageView(this)
+                    val sz = dp(36)
+                    iv.layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
+                        setMargins(dp(2), dp(2), dp(2), dp(2))
+                    }
+                    iv.scaleType = ImageView.ScaleType.FIT_CENTER
+                    if (app != null) {
+                        iv.setImageDrawable(IconFactory.drawable(this@HomeActivity, app, sz))
+                        iv.contentDescription = app.label
+                        iv.setOnClickListener { launch(app, iv) }
+                        if (app.role == "clock" || app.role == "calendar") liveImages.add(iv)
+                    } else {
+                        iv.alpha = 0f
+                    }
+                    rowLayout.addView(iv)
+                }
+                card.addView(rowLayout)
+            }
+            val title = TextView(this).apply {
+                text = cat.title
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                includeFontPadding = false
+                setShadowLayer(3f, 0f, 1f, 0x99000000.toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(5) }
+            }
+            card.addView(title)
+            val lp = GridLayout.LayoutParams()
+            lp.width = 0
+            lp.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
+            lp.setMargins(dp(5), dp(5), dp(5), dp(5))
+            libraryGrid.addView(card, lp)
+        }
+    }
+
+    private fun openCategory(cat: AppCategory) {
+        val intent = Intent(this, CategoryActivity::class.java)
+        intent.putExtra("title", cat.title)
+        intent.putStringArrayListExtra("keys", ArrayList(cat.apps.map { it.key }))
+        startActivity(intent)
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
     private fun gridParams(): GridLayout.LayoutParams {
@@ -207,7 +283,7 @@ class HomeActivity : Activity() {
         lp.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
         lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
-        lp.setMargins(dp(3), dp(6), dp(3), dp(12))
+        lp.setMargins(dp(3), dp(2), dp(3), dp(9))
         return lp
     }
 
@@ -265,6 +341,11 @@ class HomeActivity : Activity() {
         clock.text = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
     }
 
+    private fun refreshLiveIcons() {
+        for (v in liveIcons) v.refreshLive()
+        for (v in liveImages) v.invalidate()
+    }
+
     private fun updateBatteryFromIntent(intent: Intent) {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
@@ -272,7 +353,6 @@ class HomeActivity : Activity() {
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         if (level >= 0 && scale > 0) {
             val pct = (level * 100 / scale).coerceIn(0, 100)
-            batteryPct.text = "$pct%"
             batteryView.setLevel(pct, charging)
         }
     }
@@ -281,9 +361,9 @@ class HomeActivity : Activity() {
         pageDots.removeAllViews()
         for (i in 0 until 2) {
             val dot = View(this)
-            val size = dp(6)
+            val size = dp(7)
             val lp = LinearLayout.LayoutParams(size, size)
-            lp.setMargins(dp(3), 0, dp(3), 0)
+            lp.setMargins(dp(4), 0, dp(4), 0)
             dot.layoutParams = lp
             dot.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -298,8 +378,8 @@ class HomeActivity : Activity() {
         for (i in 0 until pageDots.childCount) {
             val child = pageDots.getChildAt(i)
             val bg = child.background?.mutate() as? GradientDrawable ?: continue
-            bg.setColor(if (i == page) Color.WHITE else Color.argb(110, 255, 255, 255))
-            child.alpha = if (i == page) 1f else 0.55f
+            bg.setColor(Color.WHITE)
+            child.alpha = if (i == page) 1f else 0.38f
         }
     }
 
@@ -343,13 +423,11 @@ class HomeActivity : Activity() {
     private fun setupControlCenterGesture() {
         ccGesture.setOnTouchListener(object : View.OnTouchListener {
             private var startY = 0f
-            private var startX = 0f
             private var moved = false
 
             override fun onTouch(v: View, event: MotionEvent): Boolean {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        startX = event.rawX
                         startY = event.rawY
                         moved = false
                         v.isPressed = true
@@ -376,7 +454,17 @@ class HomeActivity : Activity() {
 
     private fun openControlCenter() {
         refreshTiles()
+        syncSliders()
         controlCenter.open()
+    }
+
+    private fun syncSliders() {
+        val storedBrightness = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+        controlCenter.brightnessSlider.setValue(storedBrightness / 255f)
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val curVol = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        controlCenter.volumeSlider.setValue(if (maxVol > 0) curVol.toFloat() / maxVol else 0f)
     }
 
     private fun refreshTiles() {

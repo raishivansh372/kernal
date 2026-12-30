@@ -48,7 +48,7 @@ class SearchActivity : Activity() {
         val q = query.trim().lowercase()
         val list = if (q.isEmpty()) apps else apps.filter { it.label.lowercase().contains(q) }
         for (entry in list) {
-            val icon = AppIconView(this).apply { bind(entry, true, 52) }
+            val icon = AppIconView(this).apply { bind(entry, true, 58) }
             icon.setOnClickListener {
                 try {
                     startActivity(entry.intent)
@@ -63,7 +63,7 @@ class SearchActivity : Activity() {
             lp.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
-            lp.setMargins(dp(3), dp(6), dp(3), dp(12))
+            lp.setMargins(dp(3), dp(2), dp(3), dp(9))
             grid.addView(icon, lp)
         }
     }

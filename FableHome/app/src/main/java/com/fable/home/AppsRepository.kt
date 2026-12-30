@@ -21,12 +21,24 @@ data class AppEntry(
     val key: String get() = "$packageName/$activityName"
 }
 
+data class AppCategory(
+    val title: String,
+    val apps: List<AppEntry>
+)
+
 object AppsRepository {
     private val curatedOrder = listOf(
         "phone", "sms", "browser", "camera", "gallery", "music", "calendar", "notes",
         "files", "calculator", "clock", "weather", "settings", "contacts", "store", "email"
     )
-    private val dockRoles = listOf("phone", "sms", "browser", "music")
+    // iOS default dock: Phone, Safari, Messages, Music
+    private val dockRoles = listOf("phone", "browser", "sms", "music")
+
+    private val communicationRoles = setOf("phone", "sms", "email", "contacts")
+    private val creativityRoles = setOf("camera", "gallery", "music", "notes")
+    private val utilityRoles = setOf(
+        "clock", "calculator", "calendar", "files", "settings", "weather", "store", "browser"
+    )
 
     fun load(context: Context): List<AppEntry> {
         val pm = context.packageManager
@@ -52,7 +64,7 @@ object AppsRepository {
         return sortLibrary(entries)
     }
 
-    /** Curated iOS-style home screen grid (up to 20 icons). */
+    /** Curated iOS-style home screen grid (up to 24 icons = 4x6). */
     fun homeApps(context: Context, apps: List<AppEntry>): List<AppEntry> {
         val result = ArrayList<AppEntry>()
         val used = HashSet<String>()
@@ -61,13 +73,13 @@ object AppsRepository {
             if (app != null) result.add(app)
         }
         for (app in apps) {
-            if (result.size >= 20) break
+            if (result.size >= 24) break
             if (used.add(app.key)) result.add(app)
         }
-        return result.take(20)
+        return result.take(24)
     }
 
-    /** Four dock icons: Phone, Messages, Browser, Music (filled if missing). */
+    /** Four dock icons: Phone, Safari, Messages, Music (filled if missing). */
     fun dockApps(context: Context, apps: List<AppEntry>): List<AppEntry> {
         val result = ArrayList<AppEntry>()
         val used = HashSet<String>()
@@ -82,6 +94,25 @@ object AppsRepository {
             }
         }
         return result.take(4)
+    }
+
+    /** iOS App Library style grouped cards. Every installed app appears in one group. */
+    fun categories(apps: List<AppEntry>, homeApps: List<AppEntry>): List<AppCategory> {
+        val result = ArrayList<AppCategory>()
+        val suggestions = homeApps.take(8)
+        if (suggestions.isNotEmpty()) result.add(AppCategory("Suggestions", suggestions))
+
+        val comm = apps.filter { it.role in communicationRoles }
+        val creative = apps.filter { it.role in creativityRoles }
+        val util = apps.filter { it.role in utilityRoles }
+        val grouped = (comm + creative + util).map { it.key }.toSet()
+        val others = apps.filter { it.key !in grouped }
+
+        if (comm.isNotEmpty()) result.add(AppCategory("Communication", comm))
+        if (creative.isNotEmpty()) result.add(AppCategory("Creativity", creative))
+        if (util.isNotEmpty()) result.add(AppCategory("Utilities", util))
+        if (others.isNotEmpty()) result.add(AppCategory("Other Apps", others))
+        return result
     }
 
     private fun sortLibrary(entries: List<AppEntry>): List<AppEntry> {
@@ -118,8 +149,7 @@ object AppsRepository {
         resolveCategory("gallery", Intent.CATEGORY_APP_GALLERY)
         resolveCategory("sms", Intent.CATEGORY_APP_MESSAGING)
         resolveCategory("music", Intent.CATEGORY_APP_MUSIC)
-        // Known stores.
-        for (pkg in listOf("com.android.vending", "org.fdroid.fdroid", "com.aurora.store", "com.google.android.packageinstaller")) {
+        for (pkg in listOf("com.android.vending", "org.fdroid.fdroid", "com.aurora.store")) {
             runCatching {
                 if (pm.getPackageInfo(pkg, 0) != null) map.putIfAbsent(pkg, "store")
             }
@@ -140,8 +170,8 @@ object AppsRepository {
         return when {
             has("dialer", "phone") && !has("headphone") -> "phone"
             has("messag", "mms", "sms") -> "sms"
-            has("chrome", "browser", "firefox", "opera", "safari") -> "browser"
-            has("camera") -> "camera"
+            has("chrome", "browser", "firefox", "opera", "safari", "jelly") -> "browser"
+            has("camera", "snap") -> "camera"
             has("gallery", "photos", "album") -> "gallery"
             has("settings") -> "settings"
             has("clock", "deskclock", "alarm") -> "clock"
@@ -149,7 +179,7 @@ object AppsRepository {
             has("calendar") -> "calendar"
             has("note") -> "notes"
             has("file", "documentsui", "document") -> "files"
-            has("music", "audio", "phonograph", "retro") -> "music"
+            has("music", "audio", "phonograph", "eleven", "retro") -> "music"
             has("weather") -> "weather"
             has("contact") -> "contacts"
             has("vending", "fdroid", "aurora", "play store", "market", "store") -> "store"

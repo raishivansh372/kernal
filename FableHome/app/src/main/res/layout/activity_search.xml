@@ -3,13 +3,13 @@
     android:id="@+id/search_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#E6000000">
+    android:background="#E6070B18">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingTop="42dp">
+        android:paddingTop="50dp">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -22,7 +22,7 @@
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_gravity="start|center_vertical"
-                android:layout_marginStart="14dp"
+                android:layout_marginStart="15dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_search"
                 android:tint="#B3FFFFFF" />
@@ -31,8 +31,8 @@
                 android:id="@+id/search_input"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_marginStart="44dp"
-                android:layout_marginEnd="12dp"
+                android:layout_marginStart="45dp"
+                android:layout_marginEnd="16dp"
                 android:background="@null"
                 android:hint="@string/search_hint"
                 android:imeOptions="actionSearch"
@@ -48,6 +48,7 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:fillViewport="true"
+            android:overScrollMode="never"
             android:scrollbars="none">
 
             <GridLayout
@@ -56,7 +57,10 @@
                 android:layout_height="wrap_content"
                 android:alignmentMode="alignMargins"
                 android:columnCount="4"
-                android:padding="12dp"
+                android:paddingStart="10dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="40dp"
                 android:useDefaultMargins="false" />
         </ScrollView>
     </LinearLayout>
