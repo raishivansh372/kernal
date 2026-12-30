@@ -284,7 +284,7 @@ class IosIconDrawable(
         canvas.drawCircle(43f, 44f, 9f, fill)
         fill.shader = null
         circle(canvas, 76f, 25f, 4.2f, 0xFFFFD60A.toInt())
-        circle(canvas, 75f, 24f, 1.4f, 0x88FFFFFF)
+        circle(canvas, 75f, 24f, 1.4f, 0x88FFFFFF.toInt())
     }
 
     private fun drawPhotos(canvas: Canvas) {
@@ -309,7 +309,7 @@ class IosIconDrawable(
             fill.alpha = 255
             canvas.restore()
         }
-        circle(canvas, 50f, 50f, 5.2f, 0x88FFFFFF)
+        circle(canvas, 50f, 50f, 5.2f, 0x88FFFFFF.toInt())
     }
 
     private fun drawSettings(canvas: Canvas) {
