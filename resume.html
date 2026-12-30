@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shivansh Rai — Resume</title>
+<style>
+  :root { --accent: #0f4c81; --text: #1f2933; --muted: #5b6770; --line: #d8dee6; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #eef1f4; color: var(--text);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 10.5pt; line-height: 1.42; }
+  .page { background: #fff; max-width: 820px; margin: 24px auto; padding: 38px 46px 34px;
+    box-shadow: 0 2px 18px rgba(0,0,0,.10); }
+  header { border-bottom: 2px solid var(--accent); padding-bottom: 12px; margin-bottom: 16px; }
+  h1 { margin: 0 0 2px; font-size: 26pt; letter-spacing: 1.5px; color: var(--accent); line-height: 1.1; }
+  .tagline { font-size: 11pt; font-weight: 600; color: var(--muted); margin: 0 0 7px; letter-spacing: .3px; }
+  .contact { font-size: 9.5pt; color: var(--muted); }
+  .contact a { color: var(--accent); text-decoration: none; }
+  h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: 1.4px; color: var(--accent);
+    margin: 18px 0 7px; padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+  p { margin: 0 0 6px; }
+  ul { margin: 4px 0 8px; padding-left: 19px; }
+  li { margin-bottom: 2.5px; }
+  .item { margin-bottom: 11px; }
+  .item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .item-title { font-weight: 700; font-size: 10.8pt; }
+  .item-sub { color: var(--muted); font-size: 9.3pt; font-style: italic; }
+  .item-date { color: var(--muted); font-size: 9.3pt; white-space: nowrap; }
+  .skills { display: grid; grid-template-columns: 128px 1fr; gap: 4px 12px; font-size: 10pt; }
+  .skills dt { font-weight: 700; color: var(--accent); }
+  .skills dd { margin: 0; }
+  .edu-row { display: flex; justify-content: space-between; gap: 10px; }
+  .edu-school { font-weight: 700; }
+  .edu-sub { color: var(--muted); font-size: 9.8pt; }
+  footer { margin-top: 14px; padding-top: 7px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: 8.5pt; text-align: center; }
+  @media print {
+    html, body { background: #fff; font-size: 10pt; }
+    .page { margin: 0; max-width: none; padding: 0; box-shadow: none; }
+    a { color: inherit; }
+  }
+  @page { margin: 13mm 14mm; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>SHIVANSH RAI</h1>
+    <p class="tagline">Student Developer · Systems &amp; Android</p>
+    <p class="contact">
+      Mau, Uttar Pradesh, India · Date of Birth: 2 November 2011<br>
+      GitHub: <a href="https://github.com/raishivansh372">github.com/raishivansh372</a>
+    </p>
+  </header>
+
+  <h2>Summary</h2>
+  <p>Self-taught student developer who builds operating-system and Android projects end-to-end from an Android phone using Termux. Creator of <strong>Fable Kernel</strong> (a custom Linux 7.3 LTS kernel), <strong>Fable OS</strong> (a bootable iOS-style Linux userspace), and <strong>FableOS Phone</strong> (an iOS-style Android launcher and GSI ROM), along with open-source Android voice-assistant projects. Comfortable with low-level C, Kotlin, Python, shell scripting, and CI/CD automation.</p>
+
+  <h2>Education</h2>
+  <div class="edu-row">
+    <div>
+      <div class="edu-school">Jawahar Navodaya Vidyalaya (JNV), Mau, Uttar Pradesh</div>
+      <div class="edu-sub">Class 10 (CBSE)</div>
+    </div>
+    <div class="item-date">Completed 2026</div>
+  </div>
+
+  <h2>Technical Skills</h2>
+  <dl class="skills">
+    <dt>Languages</dt><dd>C, Kotlin, Python, Shell/Bash</dd>
+    <dt>Systems</dt><dd>Linux kernel (7.3 LTS, aarch64), QEMU, initramfs, framebuffer graphics, boot animations, cross-compilation</dd>
+    <dt>Android</dt><dd>Kotlin, Android Views/XML, custom Views, GSI ROMs, LineageOS 18.1, TWRP/OrangeFox overlays, APK builds</dd>
+    <dt>Tools</dt><dd>Git, GitHub Actions (CI/CD), Gradle, Termux, Linux CLI, debugfs</dd>
+    <dt>Interests</dt><dd>Operating systems, kernel development, mobile UI, AI voice assistants</dd>
+  </dl>
+
+  <h2>Projects</h2>
+
+  <div class="item">
+    <div class="item-head">
+      <span class="item-title">Fable Kernel 7.3 LTS — Custom Linux Kernel</span>
+      <span class="item-date">C · Kconfig · Shell</span>
+    </div>
+    <ul>
+      <li>Built a custom-tuned <strong>Linux 7.3 LTS</strong> kernel for <strong>aarch64 (QEMU virt)</strong> with a branded boot banner and a 30fps framebuffer boot splash (<code>fablesplash</code>).</li>
+      <li>Tuned for smoothness and performance: <code>PREEMPT</code>, <code>HZ=1000</code>, high-res timers, <code>schedutil</code>, <code>mq-deadline</code> I/O, and <code>SCHED_AUTOGROUP</code>.</li>
+      <li>Implemented <strong>Fable Safety Guard</strong> (blocks accidental writes to boot/block devices) and a <strong>boot-loop watchdog</strong> that enters SAFE MODE after 3 failed boots.</li>
+      <li>Automated build, QEMU boot self-test, and release publishing with GitHub Actions; reproducible build pinned to a verified Linux tarball.</li>
+    </ul>
+  </div>
+
+  <div class="item">
+    <div class="item-head">
+      <span class="item-title">Fable OS 1.0 — Bootable Linux Userspace</span>
+      <span class="item-date">C · Framebuffer UI</span>
+    </div>
+    <ul>
+      <li>Wrote a complete aarch64 Linux userspace with an iOS-style interface rendered directly to <code>/dev/fb0</code> by a single static C program (<code>fableui</code>).</li>
+      <li>Features lock screen, home grid, widgets, frosted dock, Control Center, on-screen keyboard, dark/light themes, and 10 working apps (Calculator, Terminal, Settings, Notes, Clock, Photos, Weather, Calendar, Files, Fable AI).</li>
+      <li>Optimized with offscreen canvases and cached layers for smooth ~60fps rendering.</li>
+    </ul>
+  </div>
+
+  <div class="item">
+    <div class="item-head">
+      <span class="item-title">FableOS Phone 2.0 / Fable Home 2.1 — Android Launcher &amp; ROM</span>
+      <span class="item-date">Kotlin · XML</span>
+    </div>
+    <ul>
+      <li>Developed a hand-written iOS-style Android launcher using <strong>Kotlin and plain Android Views/XML</strong> with zero Google dependencies.</li>
+      <li>Built custom drawn views: squircle icons, analog clock, calendar, Control Center, App Library, Search, and gradient wallpapers.</li>
+      <li>Produced and released flashable <strong>LineageOS 18.1 arm64 GSI ROMs</strong> (GApps and Vanilla) for Redmi 8 (<code>olive</code>) with the launcher baked in and a custom boot animation.</li>
+    </ul>
+  </div>
+
+  <div class="item">
+    <div class="item-head">
+      <span class="item-title">DeVA — Open-Source AI Voice Assistant for Android</span>
+      <span class="item-date">Kotlin</span>
+    </div>
+    <ul>
+      <li>Android voice assistant that controls the phone using natural-language commands; open source on GitHub.</li>
+    </ul>
+  </div>
+
+  <div class="item">
+    <div class="item-head">
+      <span class="item-title">Hark — Open-Source Voice Assistant (OACP)</span>
+      <span class="item-date">Android · On-device AI</span>
+    </div>
+    <ul>
+      <li>On-device AI voice assistant built on the Open App Capability Protocol that discovers and controls Android apps.</li>
+    </ul>
+  </div>
+
+  <div class="item">
+    <div class="item-head">
+      <span class="item-title">Pinex &amp; Terminal — C Utilities</span>
+      <span class="item-date">C</span>
+    </div>
+    <ul>
+      <li>Systems and terminal utilities written in C, including terminal automation helpers.</li>
+    </ul>
+  </div>
+
+  <h2>Highlights</h2>
+  <ul>
+    <li>Self-taught developer building kernel, OS, ROM, and app projects entirely from an Android phone with Termux and CLI tools.</li>
+    <li>Ships projects with automated GitHub Actions pipelines, tested release artifacts, and public releases.</li>
+    <li>Maintains multiple open-source repositories on GitHub.</li>
+  </ul>
+
+  <footer>Shivansh Rai · github.com/raishivansh372 · Last updated December 2026</footer>
+</div>
+</body>
+</html>
