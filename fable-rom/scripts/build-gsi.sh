@@ -48,28 +48,54 @@ if [ "$magic" = "3aff26ed" ]; then
     mv "$WORK/raw.img" "$IMG"
 fi
 
-# Make sure there is enough free space for the launcher + animation (~2 MB)
+# Inspect the ext4 filesystem before modifying it.
 BLOCK_COUNT="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Block count:/{gsub(/ /,"",$2);print $2}')"
 FREE_BLOCKS="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Free blocks:/{gsub(/ /,"",$2);print $2}')"
 BLOCK_SIZE="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Block size:/{gsub(/ /,"",$2);print $2}')"
+FEATURES="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Filesystem features:/{print $2}' | tr -d '\n' || true)"
+FSSTATE="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Filesystem state:/{print $2}' | tr -d '\n' || true)"
 FREE_MB=$(( ${FREE_BLOCKS:-0} * ${BLOCK_SIZE:-4096} / 1048576 ))
 echo "[gsi] ($LABEL) image: $(( ${BLOCK_COUNT:-0} * ${BLOCK_SIZE:-4096} / 1048576 )) MB, free: ${FREE_MB} MB"
-if [ "$FREE_MB" -lt 25 ]; then
-    echo "[gsi] ($LABEL) low free space, growing image by 128 MB"
-    truncate -s +128M "$IMG"
-    $SUDO resize2fs "$IMG"
+echo "[gsi] ($LABEL) state: ${FSSTATE:-?} features: ${FEATURES:-?}"
+
+# Android sparse ext4 GSIs often carry the 'shared_blocks' RO_COMPAT feature.
+# Linux refuses to mount such a filesystem read-write unless blocks are unshared.
+if echo "$FEATURES" | grep -q "shared_blocks"; then
+    echo "[gsi] ($LABEL) shared_blocks feature detected; unsharing blocks"
+    if ! $SUDO e2fsck -fy -E unshare_blocks "$IMG" >/dev/null 2>&1; then
+        echo "[gsi] ($LABEL) unshare_blocks needs more space; growing image by 512 MB"
+        truncate -s +512M "$IMG"
+        $SUDO e2fsck -fy "$IMG" >/dev/null 2>&1 || true
+        $SUDO resize2fs "$IMG" || true
+        $SUDO e2fsck -fy -E unshare_blocks "$IMG" >/dev/null 2>&1 || {
+            echo "[gsi] ($LABEL) unshare_blocks failed even after growing" >&2
+            exit 1
+        }
+    fi
+    echo "[gsi] ($LABEL) unshare_blocks done"
+fi
+
+# Repair any superblock/state issues left over from image conversion.
+$SUDO e2fsck -fy "$IMG" >/dev/null 2>&1 || true
+
+# Keep a little headroom for the injected launcher + boot animation.
+FREE_BLOCKS="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Free blocks:/{gsub(/ /,"",$2);print $2}')"
+FREE_MB=$(( ${FREE_BLOCKS:-0} * ${BLOCK_SIZE:-4096} / 1048576 ))
+if [ "$FREE_MB" -lt 8 ]; then
+    echo "[gsi] ($LABEL) low free space (${FREE_MB} MB), growing image by 64 MB"
+    truncate -s +64M "$IMG"
+    $SUDO e2fsck -fy "$IMG" >/dev/null 2>&1 || true
+    $SUDO resize2fs "$IMG" || true
 fi
 
 $SUDO mkdir -p "$MNT"
 if ! $SUDO mount -o loop,rw "$IMG" "$MNT" 2>"$WORK/mount.err"; then
-    if grep -qiE "shared_blocks|read-only" "$WORK/mount.err"; then
-        echo "[gsi] ($LABEL) clearing shared_blocks feature and retrying mount"
-        $SUDO e2fsck -f -y -E unshare_blocks "$IMG" >/dev/null 2>&1 || true
-        $SUDO mount -o loop,rw "$IMG" "$MNT"
-    else
-        cat "$WORK/mount.err" >&2
-        exit 1
-    fi
+    echo "[gsi] ($LABEL) mount failed:" >&2
+    cat "$WORK/mount.err" >&2
+    echo "[gsi] ($LABEL) mount diagnostics:" >&2
+    $SUDO dumpe2fs -h "$IMG" 2>&1 | grep -iE "features|state|block size|block count|free blocks" >&2 || true
+    $SUDO dmesg 2>/dev/null | tail -n 15 >&2 || true
+    exit 1
 fi
 echo "[gsi] ($LABEL) mounted at $MNT"
 
