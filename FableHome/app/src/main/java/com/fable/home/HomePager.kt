@@ -34,7 +34,6 @@ class HomePager @JvmOverloads constructor(
     init {
         isHorizontalScrollBarEnabled = false
         overScrollMode = OVER_SCROLL_NEVER
-        fillViewport = true
         isSmoothScrollingEnabled = true
         isVerticalScrollBarEnabled = false
         addView(container)
@@ -124,8 +123,7 @@ class HomePager @JvmOverloads constructor(
     }
 
     /** Swallow the internal fling and snap deterministically on ACTION_UP. */
-    override fun fling(velocityX: Int): Boolean {
+    override fun fling(velocityX: Int) {
         capturedFlingVelocity = velocityX
-        return true
     }
 }
