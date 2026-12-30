@@ -147,56 +147,75 @@ jobs:
             out/SHA256SUMS
           if-no-files-found: error
 
+      - name: List GSI outputs
+        run: |
+          echo "== gsi directory =="
+          ls -lh gsi || true
+          echo "== out directory =="
+          ls -lh out || true
+          df -h /
+
       - name: Publish FableOS Phone release
         if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: fableos-phone-v2.0
-          name: FableOS Phone 2.0 — real iOS-style launcher + GSI ROMs (GApps / Vanilla)
-          body: |
-            ## FableOS Phone 2.0 (Redmi 8 `olive`, arm64)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          cat > /tmp/release-notes.md <<'NOTES'
+          ## FableOS Phone 2.0 (Redmi 8 `olive`, arm64)
 
-            ### ⚡ Flashable GSI ROMs (Fable Home baked in)
-            - `FableOS-Phone-2.0-arm64-bgS-GApps.img.xz` — Android 11 GSI (LineageOS 18.1 base,
-              GApps + built-in PHH Superuser) with Fable Home preinstalled as system launcher,
-              stock launcher disabled, Fable boot animation.
-            - `FableOS-Phone-2.0-arm64-bvS-Vanilla.img.xz` — same, without Google apps
-              (vanilla, microG-friendly).
+          ### Flashable GSI ROMs (Fable Home baked in)
+          - `FableOS-Phone-2.0-arm64-bgS-GApps.img.xz` — Android 11 GSI (LineageOS 18.1 base,
+            GApps + built-in PHH Superuser) with Fable Home preinstalled as system launcher,
+            stock launcher disabled, Fable boot animation.
+          - `FableOS-Phone-2.0-arm64-bvS-Vanilla.img.xz` — same, without Google apps
+            (vanilla, microG-friendly).
 
-            **How to flash:** extract `.img.xz` → `system.img`. TWRP → Install → Install Image →
-            select `system.img` → System Image → reboot. Or fastboot:
-            `fastboot flash system system.img` (unlocked bootloader required).
-            Test in an Android VM/emulator by using `system.img` as the system image.
-            Works on any system-as-root arm64 device that accepts `arm64_b*` GSIs.
+          **How to flash:** extract `.img.xz` → `system.img`. TWRP → Install → Install Image →
+          select `system.img` → System Image → reboot. Or fastboot:
+          `fastboot flash system system.img` (unlocked bootloader required).
+          Test in an Android VM/emulator by using `system.img` as the system image.
+          Works on any system-as-root arm64 device that accepts `arm64_b*` GSIs.
 
-            ### 🎨 Fable Home 2.0 launcher (iOS same-to-same redesign)
-            - live iOS icons: analog Clock, Calendar with real date, Safari compass, Photos flower,
-              Camera lens, Settings gears, Calculator, Notes, Files, Weather, Music, App Store, Mail...
-            - iOS status bar: time, signal bars, Wi-Fi, battery icon (no % text)
-            - 4×6 home grid, glass dock, glass Search pill, page dots, home indicator
-            - App Library 2.0: category cards with 3+1 icon preview (Suggestions / Communication /
-              Creativity / Utilities / Other) opening category pages
-            - Control Center 2.0: glass connectivity module with circular toggles, pill
-              brightness/volume sliders, small glass tiles (Dark Mode, Wallpaper, Settings)
-            - 4 iOS-style gradient wallpapers, glass UI, no Google dependencies
+          ### Fable Home 2.0 launcher (iOS same-to-same redesign)
+          - live iOS icons: analog Clock, Calendar with real date, Safari compass, Photos flower,
+            Camera lens, Settings gears, Calculator, Notes, Files, Weather, Music, App Store, Mail
+          - iOS status bar: time, signal bars, Wi-Fi, battery icon (no % text)
+          - 4×6 home grid, glass dock, glass Search pill, page dots, home indicator
+          - App Library 2.0: category cards with 3+1 icon preview opening category pages
+          - Control Center 2.0: glass connectivity module with circular toggles, pill
+            brightness/volume sliders, small glass tiles (Dark Mode, Wallpaper, Settings)
+          - 4 iOS-style gradient wallpapers, glass UI, no Google dependencies
 
-            ### Also included
-            - `FableHome.apk` — install directly on MIUI/any Android 8+ (no unlock needed)
-            - `fableos-overlay.zip` — TWRP overlay for an existing LineageOS 18.1 GSI
-            - `bootanimation.zip` — FableOS boot splash (720×1520, 30fps)
-            - `vbmeta.img` — verification-disabled vbmeta for Redmi 8
-            - `SHA256SUMS`, `GSI-SHA256SUMS` — checksums
+          ### Also included
+          - `FableHome.apk` — install directly on MIUI/any Android 8+ (no unlock needed)
+          - `fableos-overlay.zip` — TWRP overlay for an existing LineageOS 18.1 GSI
+          - `bootanimation.zip` — FableOS boot splash (720×1520, 30fps)
+          - `vbmeta.img` — verification-disabled vbmeta for Redmi 8
+          - `SHA256SUMS`, `GSI-SHA256SUMS` — checksums
 
-            ⚠️ Redmi 8 bootloader must be unlocked (Mi Unlock wipes data). See
-            `fable-rom/README.md` for the full guide.
-          files: |
-            out/FableHome.apk
-            out/fableos-overlay.zip
-            out/bootanimation.zip
-            out/vbmeta.img
-            out/SHA256SUMS
-            gsi/FableOS-Phone-2.0-arm64-bgS-GApps.img.xz
-            gsi/FableOS-Phone-2.0-arm64-bvS-Vanilla.img.xz
-            gsi/GSI-SHA256SUMS
-          overwrite_files: true
-          fail_on_unmatched_files: true
+          NOTE: Redmi 8 bootloader must be unlocked (Mi Unlock wipes data). See
+          `fable-rom/README.md` for the full guide.
+          NOTES
+          (
+            set -e
+            FILES="out/FableHome.apk out/fableos-overlay.zip out/bootanimation.zip out/vbmeta.img out/SHA256SUMS gsi/FableOS-Phone-2.0-arm64-bgS-GApps.img.xz gsi/FableOS-Phone-2.0-arm64-bvS-Vanilla.img.xz gsi/GSI-SHA256SUMS"
+            for f in $FILES; do
+              [ -s "$f" ] || { echo "[release] missing file: $f"; exit 1; }
+              ls -lh "$f"
+            done
+            if gh release view fableos-phone-v2.0 >/dev/null 2>&1; then
+              echo "[release] uploading to existing release"
+              gh release upload fableos-phone-v2.0 $FILES --clobber
+            else
+              echo "[release] creating release fableos-phone-v2.0"
+              gh release create fableos-phone-v2.0 $FILES \
+                --title "FableOS Phone 2.0 — iOS-style launcher + GSI ROMs (GApps / Vanilla)" \
+                --notes-file /tmp/release-notes.md
+            fi
+          ) > out/release.log 2>&1 || {
+            bash fable-rom/scripts/report_failure.sh out/release.log "FableOS release publish"
+            cat out/release.log
+            exit 1
+          }
+          cat out/release.log
