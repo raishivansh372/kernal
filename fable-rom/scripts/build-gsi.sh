@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Build a flashable FableOS GSI system image from an AndyYan LineageOS GSI base.
-# Injects Fable Home as a privileged system launcher, disables the stock launcher,
-# replaces the boot animation and adds FableOS build props.
+# Injects Fable Home as a privileged system launcher and replaces the boot animation.
+#
+# The LineageOS GSI system image is an ext4 filesystem with the Android-only
+# 'shared_blocks' feature, so a normal Linux kernel refuses to mount it
+# read-write. We modify it with e2fsprogs' debugfs instead (no root / loop
+# mount required) and keep the filesystem size unchanged.
 #
 # Usage: build-gsi.sh <base.img.xz|base.img> <FableHome.apk> <bootanimation.zip> <out.img.xz> [label]
 set -euo pipefail
@@ -16,16 +20,15 @@ LABEL="${5:-FableOS}"
 [ -s "$APK" ] || { echo "[gsi] APK not found: $APK" >&2; exit 1; }
 [ -s "$BOOTANIM" ] || { echo "[gsi] bootanimation not found: $BOOTANIM" >&2; exit 1; }
 
-if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
+for tool in debugfs e2fsck dumpe2fs xz; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "[gsi] missing required tool: $tool" >&2; exit 1; }
+done
+
+APK_ABS="$(cd "$(dirname "$APK")" && pwd)/$(basename "$APK")"
+BOOT_ABS="$(cd "$(dirname "$BOOTANIM")" && pwd)/$(basename "$BOOTANIM")"
 
 WORK="$(mktemp -d)"
-MNT="$WORK/mnt"
-cleanup() {
-    if [ -n "${MNT:-}" ] && mountpoint -q "$MNT" 2>/dev/null; then
-        $SUDO umount "$MNT" 2>/dev/null || true
-    fi
-    rm -rf "$WORK"
-}
+cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 
 IMG="$WORK/system.img"
@@ -48,141 +51,107 @@ if [ "$magic" = "3aff26ed" ]; then
     mv "$WORK/raw.img" "$IMG"
 fi
 
-# Inspect the ext4 filesystem before modifying it.
-BLOCK_COUNT="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Block count:/{gsub(/ /,"",$2);print $2}')"
-FREE_BLOCKS="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Free blocks:/{gsub(/ /,"",$2);print $2}')"
-BLOCK_SIZE="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Block size:/{gsub(/ /,"",$2);print $2}')"
-FEATURES="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Filesystem features:/{print $2}' | tr -d '\n' || true)"
-FSSTATE="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Filesystem state:/{print $2}' | tr -d '\n' || true)"
+# Inspect the ext4 filesystem
+BLOCK_COUNT="$(dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Block count:/{gsub(/ /,"",$2);print $2}')"
+FREE_BLOCKS="$(dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Free blocks:/{gsub(/ /,"",$2);print $2}')"
+BLOCK_SIZE="$(dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Block size:/{gsub(/ /,"",$2);print $2}')"
+FEATURES="$(dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Filesystem features:/{print $2}' | tr -d '\n' || true)"
+FSSTATE="$(dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Filesystem state:/{print $2}' | tr -d '\n' || true)"
 FREE_MB=$(( ${FREE_BLOCKS:-0} * ${BLOCK_SIZE:-4096} / 1048576 ))
 echo "[gsi] ($LABEL) image: $(( ${BLOCK_COUNT:-0} * ${BLOCK_SIZE:-4096} / 1048576 )) MB, free: ${FREE_MB} MB"
 echo "[gsi] ($LABEL) state: ${FSSTATE:-?} features: ${FEATURES:-?}"
-
-# Android sparse ext4 GSIs often carry the 'shared_blocks' RO_COMPAT feature.
-# Linux refuses to mount such a filesystem read-write unless blocks are unshared.
-if echo "$FEATURES" | grep -q "shared_blocks"; then
-    echo "[gsi] ($LABEL) shared_blocks feature detected; unsharing blocks"
-    if ! $SUDO e2fsck -fy -E unshare_blocks "$IMG" >/dev/null 2>&1; then
-        echo "[gsi] ($LABEL) unshare_blocks needs more space; growing image by 512 MB"
-        truncate -s +512M "$IMG"
-        $SUDO e2fsck -fy "$IMG" >/dev/null 2>&1 || true
-        $SUDO resize2fs "$IMG" || true
-        $SUDO e2fsck -fy -E unshare_blocks "$IMG" >/dev/null 2>&1 || {
-            echo "[gsi] ($LABEL) unshare_blocks failed even after growing" >&2
-            exit 1
-        }
-    fi
-    echo "[gsi] ($LABEL) unshare_blocks done"
-fi
-
-# Repair any superblock/state issues left over from image conversion.
-$SUDO e2fsck -fy "$IMG" >/dev/null 2>&1 || true
-
-# Keep a little headroom for the injected launcher + boot animation.
-FREE_BLOCKS="$($SUDO dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Free blocks:/{gsub(/ /,"",$2);print $2}')"
-FREE_MB=$(( ${FREE_BLOCKS:-0} * ${BLOCK_SIZE:-4096} / 1048576 ))
 if [ "$FREE_MB" -lt 8 ]; then
-    echo "[gsi] ($LABEL) low free space (${FREE_MB} MB), growing image by 64 MB"
-    truncate -s +64M "$IMG"
-    $SUDO e2fsck -fy "$IMG" >/dev/null 2>&1 || true
-    $SUDO resize2fs "$IMG" || true
-fi
-
-$SUDO mkdir -p "$MNT"
-if ! $SUDO mount -o loop,rw "$IMG" "$MNT" 2>"$WORK/mount.err"; then
-    echo "[gsi] ($LABEL) mount failed:" >&2
-    cat "$WORK/mount.err" >&2
-    echo "[gsi] ($LABEL) mount diagnostics:" >&2
-    $SUDO dumpe2fs -h "$IMG" 2>&1 | grep -iE "features|state|block size|block count|free blocks" >&2 || true
-    $SUDO dmesg 2>/dev/null | tail -n 15 >&2 || true
+    echo "[gsi] ($LABEL) not enough free space in image (${FREE_MB} MB)" >&2
     exit 1
 fi
-echo "[gsi] ($LABEL) mounted at $MNT"
 
-# Locate system root inside the image (usually /system or image root for SAR)
-ROOT=""
-if [ -d "$MNT/system/priv-app" ]; then
-    ROOT="$MNT/system"
-elif [ -d "$MNT/priv-app" ]; then
-    ROOT="$MNT"
-else
-    PRIV="$(find "$MNT" -maxdepth 4 -type d -name priv-app | head -n 1 || true)"
-    if [ -n "$PRIV" ]; then ROOT="$(dirname "$PRIV")"; fi
-fi
-if [ -z "$ROOT" ] || [ ! -d "$ROOT/priv-app" ]; then
-    echo "[gsi] ($LABEL) could not locate priv-app inside image" >&2
-    ls -la "$MNT" >&2 || true
-    exit 1
-fi
-echo "[gsi] ($LABEL) system root: ${ROOT#$MNT}"
-
-set_context() {
-    local target="$1"
-    if command -v setfattr >/dev/null 2>&1; then
-        $SUDO setfattr -n security.selinux -v "u:object_r:system_file:s0" "$target" 2>/dev/null || true
+DBG() {
+    local cmd="$1"
+    local out
+    out="$(debugfs -w -R "$cmd" "$IMG" 2>&1)" || true
+    if printf '%s\n' "$out" | grep -qE 'File not found|No such file|already exists|Could not allocate|Bad magic|Filesystem not open|Failed|Operation not permitted|Permission denied|error reading|Invalid|not a directory|Unknown request'; then
+        echo "[gsi] ($LABEL) debugfs failed: $cmd" >&2
+        printf '%s\n' "$out" >&2
+        exit 1
     fi
 }
 
-# 1) Fable Home as privileged launcher
-echo "[gsi] ($LABEL) installing Fable Home"
-$SUDO mkdir -p "$ROOT/priv-app/FableHome"
-$SUDO cp -f "$APK" "$ROOT/priv-app/FableHome/FableHome.apk"
-$SUDO chmod 755 "$ROOT/priv-app/FableHome"
-$SUDO chmod 644 "$ROOT/priv-app/FableHome/FableHome.apk"
-$SUDO chown -R 0:0 "$ROOT/priv-app/FableHome" 2>/dev/null || true
-set_context "$ROOT/priv-app/FableHome"
-set_context "$ROOT/priv-app/FableHome/FableHome.apk"
+HAS_DIR() {
+    debugfs -R "stat $1" "$IMG" 2>/dev/null | grep -q 'Type: directory'
+}
 
-# 2) Disable stock launchers
-echo "[gsi] ($LABEL) disabling stock launchers"
-while IFS= read -r -d '' dir; do
-    while IFS= read -r -d '' apk; do
-        lname="$(basename "$apk" | tr 'A-Z' 'a-z')"
-        case "$lname" in
-            *fablehome*) continue ;;
-            *launcher*|*trebuchet*|*quickstep*)
-                if $SUDO mv -f "$apk" "$apk.bak" 2>/dev/null; then
-                    echo "[gsi] ($LABEL)   disabled ${apk#$MNT}"
-                fi
-                ;;
-        esac
-    done < <(find "$dir" -maxdepth 2 -type f -name '*.apk' -print0 2>/dev/null)
-done < <(find "$MNT" -type d \( -name priv-app -o -name app \) -print0 2>/dev/null)
+HAS_FILE() {
+    debugfs -R "stat $1" "$IMG" 2>/dev/null | grep -q 'Type: regular'
+}
 
-# 3) Boot animation
-echo "[gsi] ($LABEL) installing boot animation"
-$SUDO mkdir -p "$ROOT/media"
-$SUDO cp -f "$BOOTANIM" "$ROOT/media/bootanimation.zip"
-$SUDO chmod 644 "$ROOT/media/bootanimation.zip"
-$SUDO chown 0:0 "$ROOT/media/bootanimation.zip" 2>/dev/null || true
-set_context "$ROOT/media/bootanimation.zip"
-while IFS= read -r -d '' anim; do
-    if [ "$anim" != "$ROOT/media/bootanimation.zip" ]; then
-        $SUDO cp -f "$BOOTANIM" "$anim"
-        $SUDO chmod 644 "$anim"
-        $SUDO chown 0:0 "$anim" 2>/dev/null || true
-        set_context "$anim"
-        echo "[gsi] ($LABEL)   replaced ${anim#$MNT}"
-    fi
-done < <(find "$MNT" -type f -name 'bootanimation.zip' -print0 2>/dev/null)
+echo "[gsi] ($LABEL) image root:"
+debugfs -R "ls -l /" "$IMG" 2>/dev/null | head -40 || true
 
-# 4) FableOS build props (do not touch fingerprint / model)
-PROP="$ROOT/build.prop"
-if [ -f "$PROP" ] && ! grep -q '^ro\.fableos\.version=' "$PROP"; then
-    $SUDO tee -a "$PROP" >/dev/null <<'PROPS'
-
-# FableOS Phone
-ro.fableos.version=2.0
-ro.fableos.build=2
-PROPS
-    echo "[gsi] ($LABEL) added FableOS build props"
+ROOT=""
+if HAS_DIR /system/priv-app; then
+    ROOT="/system"
+elif HAS_DIR /priv-app; then
+    ROOT=""
+else
+    echo "[gsi] ($LABEL) could not locate priv-app inside image" >&2
+    exit 1
 fi
+echo "[gsi] ($LABEL) system root: ${ROOT:-/}"
 
-sync
-$SUDO umount "$MNT"
-MNT=""
-echo "[gsi] ($LABEL) filesystem check"
-$SUDO e2fsck -f -y "$IMG" >/dev/null 2>&1 || true
+SYSTEM_CTX="u:object_r:system_file:s0"
+
+# 1) Fable Home as a privileged launcher
+echo "[gsi] ($LABEL) installing Fable Home"
+PRIV="$ROOT/priv-app/FableHome"
+DBG "mkdir $PRIV"
+DBG "write $APK_ABS $PRIV/FableHome.apk"
+DBG "sif $PRIV mode 040755"
+DBG "sif $PRIV uid 0"
+DBG "sif $PRIV gid 0"
+DBG "ea_set $PRIV security.selinux $SYSTEM_CTX"
+DBG "sif $PRIV/FableHome.apk mode 0100644"
+DBG "sif $PRIV/FableHome.apk uid 0"
+DBG "sif $PRIV/FableHome.apk gid 0"
+DBG "ea_set $PRIV/FableHome.apk security.selinux $SYSTEM_CTX"
+echo "[gsi] ($LABEL) Fable Home installed at $PRIV/FableHome.apk"
+
+# 2) Replace boot animation wherever the GSI keeps it
+echo "[gsi] ($LABEL) installing boot animation"
+BOOT_TARGETS=()
+if HAS_FILE "$ROOT/media/bootanimation.zip"; then
+    BOOT_TARGETS+=("$ROOT/media/bootanimation.zip")
+fi
+if HAS_FILE "$ROOT/product/media/bootanimation.zip"; then
+    BOOT_TARGETS+=("$ROOT/product/media/bootanimation.zip")
+fi
+if [ "${#BOOT_TARGETS[@]}" -eq 0 ]; then
+    MEDIA="$ROOT/media"
+    HAS_DIR "$MEDIA" || DBG "mkdir $MEDIA"
+    BOOT_TARGETS+=("$MEDIA/bootanimation.zip")
+fi
+for target in "${BOOT_TARGETS[@]}"; do
+    # rm + write gives us a clean inode for the new animation.
+    DBG "rm $target"
+    DBG "write $BOOT_ABS $target"
+    DBG "sif $target mode 0100644"
+    DBG "sif $target uid 0"
+    DBG "sif $target gid 0"
+    DBG "ea_set $target security.selinux $SYSTEM_CTX"
+    echo "[gsi] ($LABEL) boot animation -> $target"
+done
+
+# 3) Check the filesystem is still clean
+echo "[gsi] ($LABEL) checking filesystem"
+E2OUT="$WORK/e2fsck.log"
+set +e
+e2fsck -f -y "$IMG" > "$E2OUT" 2>&1
+E2RC=$?
+set -e
+tail -n 20 "$E2OUT" || true
+if [ "$E2RC" -gt 1 ]; then
+    echo "[gsi] ($LABEL) e2fsck reported uncorrected errors (rc=$E2RC)" >&2
+    exit 1
+fi
 
 mkdir -p "$(dirname "$OUT")"
 echo "[gsi] ($LABEL) compressing -> $OUT"
